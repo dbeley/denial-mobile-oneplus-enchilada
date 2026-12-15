@@ -1,0 +1,9 @@
+# USB gadget network of the OnePlus 6 (usb0). The host side must get an
+# address in the same /24, e.g. `ip addr add 172.16.42.2/24 dev <iface>`.
+[Match]
+Name=usb0
+
+[Network]
+Address=172.16.42.1/24
+LinkLocalAddressing=no
+IPv6AcceptRA=no
