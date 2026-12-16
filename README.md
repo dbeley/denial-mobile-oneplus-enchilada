@@ -35,12 +35,19 @@ Useful environment variables:
 | `ENCHILADA_OUT` | `./out/oneplus-enchilada` | output directory |
 | `ENCHILADA_ROOTFS_SIZE` | `6G` | ext4 filesystem size (the userdata partition is larger; resize later) |
 
-NixOS prerequisites for fastboot (once):
+NixOS prerequisites for fastboot (current nixpkgs):
 
 ```nix
-services.udev.packages = [ pkgs.android-udev-rules ];
-users.groups.adbusers = {};
+environment.systemPackages = [ pkgs.android-tools ];
 ```
+
+Systemd's built-in uaccess rules grant the logged-in user access to the
+phone; `android-udev-rules` has been removed from nixpkgs in favour of them.
+The flake apps already bundle `fastboot`, so this line is only needed if you
+also want `fastboot`/`adb` in your normal shell. On older NixOS releases
+(where systemd did not yet ship those rules) the equivalent was adding
+`android-udev-rules` to `services.udev.packages` and your user to
+`adbusers`.
 
 Then unplug/replug the phone or reload udev, put the phone in fastboot
 (Volume Up + Power), and run the flash app. The flash script:
