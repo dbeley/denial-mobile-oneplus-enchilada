@@ -1,23 +1,44 @@
 #!/bin/busybox sh
-# Minimal initramfs for an Arch Linux ARM root on the OnePlus 6 (enchilada).
+# Early userspace for an Arch Linux ARM root on the OnePlus 6 (enchilada).
 # The root filesystem is the userdata partition flashed with the ext4 label
-# ALARM. Mainline sdm845 has UFS and ext4 built in; EROFS is a module and is
-# loaded from /erofs.ko to mount the boot image's tail, which carries the
-# kernel's modules and the Phonewave device tail at /usr/lib/modules.
+# ALARM. Mainline sdm845 has UFS, ext4 and the USB gadget controller built
+# in; EROFS and evdev are modules included in the initramfs, and the gadget
+# functions are included in the initramfs for rescue.
+#
+# Normal boot mounts userdata read-only to check it, mounts the EROFS boot
+# tail after the boot image at /usr/lib/modules (where the kernel modules
+# and Phonewave device tail live), remounts the root read-write and hands
+# over to systemd.
+#
+# Rescue (no system, /etc/phone-rescue, a volume key held, or
+# /etc/stay-in-rescue in the initramfs) stays as PID 1 and serves fastboot
+# on USB FunctionFS, SSH on 10.77.71.2/30, and a shell on ttyGS0, drawing
+# how to install on the bootloader's framebuffer. Fastboot writes only
+# userdata and the boot partition of the slot this initramfs booted from.
 /bin/busybox --install -s /bin
 export PATH=/bin
+
+mark() {
+	echo "enchilada-initramfs: $*"
+}
 
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
-mkdir -p /dev/pts /newroot /run
+mkdir -p /dev/pts /newroot /run /tmp /sys/kernel/config /sys/fs/pstore
+chmod 1777 /tmp 2>/dev/null || true
 mount -t devpts devpts /dev/pts 2>/dev/null || true
+mount -t tmpfs -o mode=0755 tmpfs /run 2>/dev/null || true
 
 if ! grep -qw erofs /proc/filesystems 2>/dev/null; then
 	if ! insmod /erofs.ko 2>/dev/null; then
-		echo "enchilada-initramfs: cannot load erofs module; continuing without boot tail"
+		mark "cannot load erofs module; continuing without boot tail"
 	fi
 fi
+
+# evdev is a module in the pmOS kernel; the volume-key rescue check reads
+# /dev/input/event* through it. gpio_keys and pm8941-pwrkey are built in.
+insmod /ko/evdev.ko 2>/dev/null || true
 
 find_root() {
 	for b in /sys/class/block/sd*; do
@@ -49,6 +70,28 @@ tail_offset() {
 	fi
 }
 
+# The slot this kernel booted from is the boot partition carrying the EROFS
+# tail; record it for rescue fastboot without mounting the tail yet.
+find_boot_slot() {
+	for b in /sys/class/block/sd*; do
+		[ -f "$b/uevent" ] || continue
+		grep -qE '^PARTNAME=boot(_[ab])?$' "$b/uevent" 2>/dev/null || continue
+		dev=/dev/${b##*/}
+		offset=$(tail_offset "$dev") || continue
+		magic=$(dd if="$dev" bs=4 skip=$(((offset + 1024) / 4)) count=1 2>/dev/null |
+			od -An -tx4 | tr -d ' \n')
+		[ "$magic" = e0f5e1e2 ] || continue
+		part=$(sed -n 's/^PARTNAME=//p' "$b/uevent")
+		case "$part" in
+		boot_a | boot_b)
+			printf '_%s\n' "${part#boot_}" >/run/enchilada-boot-slot
+			;;
+		esac
+		return 0
+	done
+	return 1
+}
+
 find_tail() {
 	for b in /sys/class/block/sd*; do
 		[ -f "$b/uevent" ] || continue
@@ -67,7 +110,90 @@ find_tail() {
 	return 1
 }
 
-echo "enchilada-initramfs: waiting for userdata partition"
+# Stay as PID 1 with the way to install again: fastboot on FunctionFS,
+# ECM network + SSH at 10.77.71.2, and an ACM shell on ttyGS0.
+rescue() {
+	reason=$1
+	mark "rescue: $reason"
+	touch /run/rescue
+	for m in libcomposite usb_f_ecm usb_f_acm usb_f_fs; do
+		insmod "/ko/$m.ko" 2>/dev/null || true
+	done
+	mount -t configfs configfs /sys/kernel/config 2>/dev/null || true
+
+	g=/sys/kernel/config/usb_gadget/enchilada
+	mkdir -p "$g/strings/0x409" "$g/configs/c.1/strings/0x409" \
+		"$g/functions/acm.usb0" "$g/functions/ecm.usb0" \
+		"$g/functions/ffs.fastboot" /dev/usb-ffs/fastboot
+	echo 0x1d6b >"$g/idVendor"
+	echo 0x0104 >"$g/idProduct"
+	echo 0x0200 >"$g/bcdUSB"
+	echo 0x0200 >"$g/bcdDevice"
+	serial=$(uname -r | cut -c1-31)
+	product=$(tr -d '\0' </proc/device-tree/model 2>/dev/null || true)
+	[ -n "$product" ] || product='OnePlus 6'
+	echo "$serial" >"$g/strings/0x409/serialnumber"
+	echo 'Linux' >"$g/strings/0x409/manufacturer"
+	echo "$product" >"$g/strings/0x409/product"
+	echo 'ACM serial + ECM network + fastboot' >"$g/configs/c.1/strings/0x409/configuration"
+	echo 100 >"$g/configs/c.1/MaxPower"
+	echo '02:00:00:00:00:01' >"$g/functions/ecm.usb0/host_addr"
+	echo '02:00:00:00:00:02' >"$g/functions/ecm.usb0/dev_addr"
+	ln -sf "$g/functions/ecm.usb0" "$g/configs/c.1/ecm.usb0"
+	ln -sf "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0"
+	ln -sf "$g/functions/ffs.fastboot" "$g/configs/c.1/ffs.fastboot"
+	# Windows binds WinUSB to the fastboot interface from the Microsoft OS
+	# descriptors it asks for once per device version.
+	echo 0x0201 >"$g/bcdDevice"
+	echo 0xef >"$g/bDeviceClass"
+	echo 0x02 >"$g/bDeviceSubClass"
+	echo 0x01 >"$g/bDeviceProtocol"
+	echo 1 >"$g/os_desc/use"
+	echo 0xcd >"$g/os_desc/b_vendor_code"
+	echo MSFT100 >"$g/os_desc/qw_sign"
+	ln -sf "$g/configs/c.1" "$g/os_desc/c.1" 2>/dev/null || true
+	if mount -t functionfs fastboot /dev/usb-ffs/fastboot 2>/dev/null; then
+		if ! fastboot /dev/usb-ffs/fastboot "$product" "$serial" "$reason"; then
+			mark "rescue: fastboot failed"
+			rm -f "$g/configs/c.1/ffs.fastboot"
+		fi
+	else
+		mark "rescue: no functionfs"
+		rm -f "$g/configs/c.1/ffs.fastboot"
+	fi
+
+	udc=
+	i=0
+	while [ "$i" -lt 30 ]; do
+		for u in /sys/class/udc/*; do
+			[ -e "$u" ] && udc=${u##*/} && break
+		done
+		[ -n "$udc" ] && break
+		sleep 1
+		i=$((i + 1))
+	done
+	if [ -n "$udc" ] && [ -z "$(cat "$g/UDC" 2>/dev/null || true)" ]; then
+		echo "$udc" >"$g/UDC" || udc=
+	fi
+	ifname=$(cat "$g/functions/ecm.usb0/ifname" 2>/dev/null || true)
+	ip link set lo up 2>/dev/null || true
+	if [ -n "$ifname" ]; then
+		ip address add 10.77.71.2/30 dev "$ifname" 2>/dev/null || true
+		ip link set "$ifname" up 2>/dev/null || true
+	fi
+	mkdir -p /etc/dropbear
+	chmod 700 /etc/dropbear
+	if ! dropbear -R -E -p 10.77.71.2:22 -P /run/dropbear.pid; then
+		mark "rescue: no dropbear"
+	fi
+	mark "rescue: fastboot/SSH on ${ifname:-usb0} at 10.77.71.2 (UDC ${udc:-none})"
+	while :; do
+		[ -c /dev/ttyGS0 ] && setsid sh -c 'exec sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1'
+		sleep 2
+	done
+}
+
+mark "waiting for userdata partition"
 root=
 i=0
 while [ "$i" -lt 40 ]; do
@@ -77,32 +203,62 @@ while [ "$i" -lt 40 ]; do
 	i=$((i + 1))
 done
 
+rescue_reason=
+root_mounted=
 if [ -z "$root" ]; then
-	echo "enchilada-initramfs: no userdata partition found; block devices:"
+	mark "no userdata partition found; block devices:"
 	cat /sys/class/block/*/uevent 2>/dev/null | grep -E 'DEVNAME=|PARTNAME=' || true
-	exec sh
-fi
-
-echo "enchilada-initramfs: mounting $root on /newroot"
-if ! mount -t ext4 -o rw,noatime "$root" /newroot; then
-	echo "enchilada-initramfs: cannot mount $root (ext4)"
-	exec sh
-fi
-
-if [ ! -x /newroot/usr/lib/systemd/systemd ]; then
-	echo "enchilada-initramfs: no systemd at /newroot/usr/lib/systemd/systemd"
-	exec sh
-fi
-
-if [ -d "/newroot/usr/lib/modules/$(uname -r)" ]; then
-	echo "enchilada-initramfs: modules in root; skipping boot tail"
-elif tail=$(find_tail); then
-	echo "enchilada-initramfs: mounted boot tail $tail at /usr/lib/modules"
+	rescue_reason="No userdata partition"
 else
-	echo "enchilada-initramfs: no boot tail; using /usr/lib/modules from the root"
+	mark "mounting $root read-only on /newroot"
+	if mount -t ext4 -o ro,noatime "$root" /newroot; then
+		root_mounted=1
+	else
+		rescue_reason="Cannot mount $root (ext4)"
+	fi
 fi
 
+# Rescue fastboot needs the active slot even though it leaves the boot tail
+# unmounted, so /newroot stays free to unmount before writing userdata.
+find_boot_slot || true
+
+if [ -z "$rescue_reason" ] && [ -e /etc/stay-in-rescue ]; then
+	rescue_reason="This initramfs stops in rescue"
+fi
+if [ -z "$rescue_reason" ] && [ "$root_mounted" = 1 ] && [ -e /newroot/etc/phone-rescue ]; then
+	# One visit: the next start boots the installed system again.
+	if mount -o remount,rw /newroot 2>/dev/null; then
+		rm -f /newroot/etc/phone-rescue
+		sync
+		mount -o remount,ro /newroot 2>/dev/null || true
+	fi
+	rescue_reason="Rescue requested by the system"
+fi
+if [ -z "$rescue_reason" ] && [ -x /bin/key-held ] && /bin/key-held; then
+	rescue_reason="Volume key held"
+fi
+if [ -z "$rescue_reason" ] && [ "$root_mounted" = 1 ] &&
+	[ ! -x /newroot/usr/lib/systemd/systemd ]; then
+	rescue_reason="No system installed"
+fi
+
+if [ -n "$rescue_reason" ]; then
+	rescue "$rescue_reason"
+fi
+
+if [ "$root_mounted" = 1 ] && [ -d "/newroot/usr/lib/modules/$(uname -r)" ]; then
+	mark "modules in root; skipping boot tail"
+elif tail=$(find_tail); then
+	mark "mounted boot tail $tail at /usr/lib/modules"
+else
+	mark "no boot tail; using /usr/lib/modules from the root"
+fi
+
+if ! mount -o remount,rw /newroot; then
+	rescue "Cannot remount root read-write"
+fi
 mount --move /proc /newroot/proc
 mount --move /sys /newroot/sys
 mount --move /dev /newroot/dev
+mount --move /run /newroot/run 2>/dev/null || true
 exec switch_root /newroot /usr/lib/systemd/systemd
