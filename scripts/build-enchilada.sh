@@ -42,7 +42,7 @@ if [ "$DENIAL" = 1 ]; then
 	fi
 fi
 tools="tar mke2fs img2simg mkbootimg unshare"
-[ "$DENIAL" = 1 ] && tools="$tools pacman pacman-key"
+[ "$DENIAL" = 1 ] && tools="$tools pacman pacman-key mkfs.erofs"
 for tool in $tools; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
 		echo "error: $tool not found (run through: nix run .#build-enchilada)" >&2
@@ -91,7 +91,19 @@ if [ -z "$KERNEL_RELEASE" ] || [ "$(printf '%s\n' "$KERNEL_RELEASE" | wc -l)" !=
 fi
 if [ "$DENIAL" = 1 ]; then
 	export ENCHILADA_DEVICE="$DEVICE"
-	export ENCHILADA_KERNEL_RELEASE="$KERNEL_RELEASE"
+fi
+
+BOOT_TAIL=
+if [ "$DENIAL" = 1 ]; then
+	echo "== build boot tail (erofs) =="
+	TAIL_STAGE="$WORK/tail"
+	mkdir -p "$TAIL_STAGE"
+	cp -a "$WORK/kernel/usr/lib/modules/$KERNEL_RELEASE" "$TAIL_STAGE/$KERNEL_RELEASE"
+	rm -f "$TAIL_STAGE/$KERNEL_RELEASE/build" "$TAIL_STAGE/$KERNEL_RELEASE/source"
+	cp -a "$DEVICE/boot/tail/." "$TAIL_STAGE/$KERNEL_RELEASE/"
+	BOOT_TAIL="$WORK/boot-tail.erofs"
+	mkfs.erofs --quiet -b4096 -zlz4hc --all-root -T0 "$BOOT_TAIL" "$TAIL_STAGE"
+	echo "boot tail: $(($(stat -c %s "$BOOT_TAIL") / 1024)) KiB"
 fi
 
 echo "== build boot.img =="
@@ -109,6 +121,15 @@ mkbootimg \
 	--ramdisk "$ENCHILADA_INITRAMFS" \
 	--second "$DTB" \
 	-o "$OUT/boot.img"
+if [ -n "$BOOT_TAIL" ]; then
+	cat "$BOOT_TAIL" >>"$OUT/boot.img"
+	boot_size=$(stat -c %s "$OUT/boot.img")
+	if [ "$boot_size" -gt $((64 * 1024 * 1024)) ]; then
+		echo "error: boot.img with tail is $boot_size bytes (boot partition is 64 MiB)" >&2
+		exit 1
+	fi
+	echo "boot.img: $boot_size bytes (with tail)"
+fi
 
 echo "== assemble rootfs image =="
 export ENCHILADA_WORK="$WORK"

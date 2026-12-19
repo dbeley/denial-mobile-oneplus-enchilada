@@ -55,13 +55,22 @@
               gzip
               findutils
               coreutils
+              gnutar
+              zstd
             ];
             buildCommand = ''
               root=$PWD/root
               mkdir -p "$root/bin" "$root/dev" "$root/proc" "$root/sys" "$root/newroot" "$root/run"
               cp ${busybox}/bin/busybox "$root/bin/busybox"
               cp ${./initramfs/init} "$root/init"
+              # EROFS is a module in the pmOS kernel; the initramfs mounts
+              # the boot image's tail with it.
+              mkdir -p "$PWD/kernel-extract"
+              tar --warning=no-unknown-keyword -xzf ${kernelApk} -C "$PWD/kernel-extract" \
+                --wildcards 'usr/lib/modules/*/kernel/fs/erofs/erofs.ko.zst' 2>/dev/null
+              zstd -dc "$PWD"/kernel-extract/usr/lib/modules/*/kernel/fs/erofs/erofs.ko.zst > "$root/erofs.ko"
               chmod 755 "$root/init" "$root/bin/busybox"
+              chmod 644 "$root/erofs.ko"
               (cd "$root" && find . -print0 | LC_ALL=C sort -z | \
                 cpio --null -o -H newc --owner 0:0 --reproducible --quiet) | \
                 gzip -9n > "$out"
@@ -86,6 +95,7 @@
             gnugrep
             gnupg
             pacman
+            erofs-utils
           ];
 
           buildEnchilada = pkgs.writeShellApplication {

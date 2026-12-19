@@ -1,8 +1,9 @@
 #!/bin/busybox sh
-# Minimal initramfs for a bare Arch Linux ARM root on the OnePlus 6 (enchilada).
+# Minimal initramfs for an Arch Linux ARM root on the OnePlus 6 (enchilada).
 # The root filesystem is the userdata partition flashed with the ext4 label
-# ALARM. Mainline sdm845 has UFS and ext4 built in, so no modules are needed
-# before the root is mounted.
+# ALARM. Mainline sdm845 has UFS and ext4 built in; EROFS is a module and is
+# loaded from /erofs.ko to mount the boot image's tail, which carries the
+# kernel's modules and the Phonewave device tail at /usr/lib/modules.
 /bin/busybox --install -s /bin
 export PATH=/bin
 
@@ -12,11 +13,54 @@ mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 mkdir -p /dev/pts /newroot /run
 mount -t devpts devpts /dev/pts 2>/dev/null || true
 
+if ! grep -qw erofs /proc/filesystems 2>/dev/null; then
+	if ! insmod /erofs.ko 2>/dev/null; then
+		echo "enchilada-initramfs: cannot load erofs module; continuing without boot tail"
+	fi
+fi
+
 find_root() {
 	for b in /sys/class/block/sd*; do
 		[ -f "$b/uevent" ] || continue
 		if grep -qx 'PARTNAME=userdata' "$b/uevent" 2>/dev/null; then
 			echo "/dev/${b##*/}"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# Byte offset of the erofs tail following the boot image payload. Follows
+# the Android boot header: v3/v4 carry kernel_size and ramdisk_size at byte
+# 8 and 12; v0-v2 carry kernel_size, ramdisk_size, second_size and page_size
+# at bytes 8, 16, 24 and 36, plus the recovery DTBO and DTB sizes at 1632
+# and 1648.
+tail_offset() {
+	set -- $(dd if="$1" bs=4 skip=2 count=9 2>/dev/null | od -An -tu4) \
+		$(dd if="$1" bs=4 skip=408 count=1 2>/dev/null | od -An -tu4) \
+		$(dd if="$1" bs=4 skip=412 count=1 2>/dev/null | od -An -tu4)
+	[ $# = 11 ] || return 1
+	if [ "$9" -ge 3 ]; then
+		echo $((4096 + ($1 + 4095) / 4096 * 4096 + ($2 + 4095) / 4096 * 4096))
+	else
+		p=$8
+		[ "$p" -gt 0 ] || p=4096
+		echo $((p + ($1 + p - 1) / p * p + ($3 + p - 1) / p * p + ($5 + p - 1) / p * p + (${10} + p - 1) / p * p + (${11} + p - 1) / p * p))
+	fi
+}
+
+find_tail() {
+	for b in /sys/class/block/sd*; do
+		[ -f "$b/uevent" ] || continue
+		grep -qE '^PARTNAME=boot(_[ab])?$' "$b/uevent" 2>/dev/null || continue
+		dev=/dev/${b##*/}
+		offset=$(tail_offset "$dev") || continue
+		magic=$(dd if="$dev" bs=4 skip=$(((offset + 1024) / 4)) count=1 2>/dev/null |
+			od -An -tx4 | tr -d ' \n')
+		[ "$magic" = e0f5e1e2 ] || continue
+		mkdir -p /newroot/usr/lib/modules
+		if mount -t erofs -o ro,fsoffset=$offset "$dev" /newroot/usr/lib/modules; then
+			echo "$dev@$offset"
 			return 0
 		fi
 	done
@@ -48,6 +92,14 @@ fi
 if [ ! -x /newroot/usr/lib/systemd/systemd ]; then
 	echo "enchilada-initramfs: no systemd at /newroot/usr/lib/systemd/systemd"
 	exec sh
+fi
+
+if [ -d "/newroot/usr/lib/modules/$(uname -r)" ]; then
+	echo "enchilada-initramfs: modules in root; skipping boot tail"
+elif tail=$(find_tail); then
+	echo "enchilada-initramfs: mounted boot tail $tail at /usr/lib/modules"
+else
+	echo "enchilada-initramfs: no boot tail; using /usr/lib/modules from the root"
 fi
 
 mount --move /proc /newroot/proc

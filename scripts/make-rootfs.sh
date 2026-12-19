@@ -9,11 +9,9 @@ ROOT="$ENCHILADA_WORK/root"
 OUT="$ENCHILADA_OUT_DIR"
 DENIAL=${ENCHILADA_DENIAL:-1}
 DROIDLOOM=${ENCHILADA_DROIDLOOM:-0}
-if [ "$DENIAL" = 1 ]; then
-	if [ -z "${ENCHILADA_DEVICE:-}" ] || [ -z "${ENCHILADA_KERNEL_RELEASE:-}" ]; then
-		echo "error: ENCHILADA_DEVICE or ENCHILADA_KERNEL_RELEASE is not set (run through: nix run .#build-enchilada)" >&2
-		exit 1
-	fi
+if [ "$DENIAL" = 1 ] && [ -z "${ENCHILADA_DEVICE:-}" ]; then
+	echo "error: ENCHILADA_DEVICE is not set (run through: nix run .#build-enchilada)" >&2
+	exit 1
 fi
 
 mounts=()
@@ -51,7 +49,9 @@ mkdir -p \
 
 echo "== kernel modules and firmware =="
 install -d "$ROOT/usr/lib/modules"
-cp -a "$ENCHILADA_KERNEL_DIR/usr/lib/modules/." "$ROOT/usr/lib/modules/"
+if [ "$DENIAL" != 1 ]; then
+	cp -a "$ENCHILADA_KERNEL_DIR/usr/lib/modules/." "$ROOT/usr/lib/modules/"
+fi
 install -d "$ROOT/usr/lib/firmware"
 cp -a "$ENCHILADA_FIRMWARE_DIR/usr/lib/firmware/." "$ROOT/usr/lib/firmware/"
 # The pmOS firmware package also carries the OnePlus 6's stock sensor config
@@ -198,13 +198,11 @@ EOF
 	# machine-id, new SSH host keys and pacman keyring.
 	chroot "$ROOT" "${chroot_env[@]}" /usr/lib/phonewave-system/setup-session
 
-	# Device tail files: Phonewave's tail-unit generator, hapticd, dmail and
-	# the output-config tmpfiles read /usr/lib/modules/<release>/ (a boot
-	# image's erofs tail normally mounts there; this stage-1 initramfs keeps
-	# the modules on the rootfs).
-	tail_dir="$ROOT/usr/lib/modules/$ENCHILADA_KERNEL_RELEASE"
-	[ -d "$tail_dir" ] || mkdir -p "$tail_dir"
-	cp -a --no-preserve=ownership "$ENCHILADA_DEVICE/boot/tail/." "$tail_dir/"
+	# The running kernel's modules and device tail come from the boot
+	# image's erofs tail, mounted at /usr/lib/modules by the initramfs.
+	# Drop the ALARM kernel modules/initramfs files pacman installed.
+	rm -rf "$ROOT"/usr/lib/modules/*
+	install -d "$ROOT/usr/lib/modules"
 	: >"$ROOT/etc/machine-id"
 	rm -rf "$ROOT"/etc/ssh/ssh_host_* "$ROOT/etc/pacman.d/gnupg" \
 		"$ROOT"/var/lib/pacman/sync/* "$ROOT/tmp/pacman-build.conf" \
