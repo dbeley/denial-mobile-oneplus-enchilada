@@ -23,12 +23,16 @@
   boot tail (kernel modules + device tail) with `mkfs.erofs`, appends it to
   `boot.img` after the DTB, and mounts it at `/usr/lib/modules` from the
   initramfs (which loads the kernel's `erofs.ko`); the Denial rootfs carries
-  no kernel modules. It installs the rootfs part and copies
+  no kernel modules. The initramfs also carries Phonewave-derived rescue
+  early userspace (fastboot on FunctionFS, ACM serial shell, dropbear SSH,
+  framebuffer instructions) that stays in rescue when `userdata` has no
+  system, `/etc/phone-rescue` exists, a volume key is held, or
+  `/etc/stay-in-rescue` is present; its fastboot writes only `userdata` and
+  the active slot's `boot`. It installs the rootfs part and copies
   `/usr/share/qcom` from the firmware package.
-- Still open: camera tuning, sensor axis calibration (`steinerd/top`),
-  Phonewave's rescue early userspace (`image/init-boot`), and hardware
-  validation of modem, audio, sensors and Voice Call. The phone still needs
-  these to become a usable daily Denial device.
+- Still open: camera tuning, sensor axis calibration (`steinerd/top`), and
+  hardware validation of modem, audio, sensors and Voice Call. The phone
+  still needs these to become a usable daily Denial device.
 
 ## Short answer to "how hard is it?"
 
@@ -81,10 +85,18 @@ fingerprint, partial camera), not the distro plumbing.
      `boot` partition, computes the tail offset from the header and checks
      the EROFS magic, then mounts it at `/usr/lib/modules`; the Denial
      rootfs carries no kernel modules.
-   - Still open for boot: optionally replace the minimal initramfs with
-     Phonewave's early userspace (`image/init-boot`) for its rescue/fastboot
-     and SSH services; stock firmware remains in the rootfs rather than
-     being bound from stock partitions.
+   - Rescue early userspace (done): `initramfs/init` stays as PID 1 in
+     rescue and serves Phonewave-style fastboot on USB FunctionFS, SSH
+     (`10.77.71.2`), an ACM serial shell, and instructions on the
+     bootloader's framebuffer, using static helpers from
+     `initramfs/rescue/` and the kernel's `evdev` + gadget function modules
+     embedded in the initramfs. Fastboot writes only `userdata` and the
+     active slot's `boot`, and learns the slot from the tail-bearing boot
+     partition when the bootloader passes none.
+   - Still open for boot: optionally migrate to Phonewave's upstream
+     `image/init-boot` / `image/boot-tail` layout for upstream parity;
+     stock firmware remains in the rootfs rather than being bound from
+     stock partitions.
    - Model the finished directory on `denialwm/phonewave:devices/aston`
      (or another sdm845-era device) so it can be submitted upstream.
 
@@ -115,6 +127,8 @@ fingerprint, partial camera), not the distro plumbing.
 4. **Flashing**
    - Keep the safe pattern from `scripts/flash-enchilada.sh`: active slot
      only, boot + userdata, hash check, no slot switch.
-   - Denial's upstream `init_boot`/rescue fastboot flow is for its own boot
-     images; if this repo stays on Android-v0 `boot.img`, the existing
-     fastboot script remains the install path.
+   - The rescue fastboot in the initramfs speaks the same protocol and
+     writes only `userdata` + active-slot `boot`, so the same script works
+     from rescue (except `--erase-dtbo`, which needs the bootloader's
+     fastboot). Denial's upstream `init_boot` flow remains for its own boot
+     images; this repo stays on Android-v0 `boot.img`.

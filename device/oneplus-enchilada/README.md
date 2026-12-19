@@ -38,7 +38,11 @@ Sensor axis orientation (`steinerd/top`) is not calibrated yet: it defaults
 to `+y`. On the phone, stand it upright and check `steinerctl raw accel 25`,
 then add `boot/tail/steinerd/top` (`+x`, `-y`, `-x` or `+y`).
 
-Still missing for a full Phonewave device: camera tuning, Phonewave's full
-rescue early userspace (`image/init-boot` with dropbear/fastboot; this repo
-uses its own initramfs and mounts the same EROFS tail layout), and on-phone
-validation of the audio/sensor/modem routes.
+The initramfs provides the rescue early userspace needed by this device
+configuration (Phonewave-derived fastboot, dropbear SSH, ACM serial shell and
+framebuffer instructions; writes only `userdata` + active-slot `boot`).
+
+Still missing for a full Phonewave device: camera tuning and on-phone
+validation of the audio/sensor/modem routes; optionally migrating to
+Phonewave's upstream `image/init-boot` / `image/boot-tail` layout for upstream
+parity.

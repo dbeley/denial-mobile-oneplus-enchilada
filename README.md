@@ -14,7 +14,7 @@ What the build produces in `out/oneplus-enchilada/`:
 | File | What it is |
 |---|---|
 | `rootfs.img` | Android-sparse ext4 image, label `ALARM`, flashed to `userdata` |
-| `boot.img` | header v0 boot image: mainline sdm845 kernel (`7.1.0-rc1-sdm845`), `sdm845-oneplus-enchilada.dtb` in `second`, minimal initramfs, and, in Denial builds, an appended EROFS boot tail with the kernel modules + device tail |
+| `boot.img` | header v0 boot image: mainline sdm845 kernel (`7.1.0-rc1-sdm845`), `sdm845-oneplus-enchilada.dtb` in `second`, initramfs with rescue early userspace (fastboot, ACM shell, dropbear SSH, framebuffer status), and, in Denial builds, an appended EROFS boot tail with the kernel modules + device tail |
 | `flash.sh` | standalone copy of the flash script |
 | `oneplus-enchilada.sha256` | checksums of `boot.img` and `rootfs.img` |
 
@@ -129,22 +129,37 @@ instead: give the host `172.16.42.2/24` on the USB interface and
 There is also a getty on the USB ACM serial node (host `/dev/ttyACM*`) and on
 the debug UART kernel console in both builds.
 
+**Rescue.** If `userdata` has no installed system, `/etc/phone-rescue` exists
+in the installed root (removed on this one visit), a volume key is held
+during boot, or `/etc/stay-in-rescue` is present in the initramfs, the
+initramfs stays as PID 1 instead of switching to systemd. It draws the
+install instructions on the bootloader framebuffer and exposes:
+
+- fastboot on USB, writing only `userdata` and the active slot's `boot`
+  partition (raw or sparse images; `scripts/flash-enchilada.sh` works against
+  it, except `--erase-dtbo`, which needs the bootloader's fastboot);
+- an unauthenticated BusyBox shell on the ACM serial node (host
+  `/dev/ttyACM*`);
+- dropbear SSH at `10.77.71.2` (key-only; the initramfs has no authorized
+  keys by default, so rescue entry is fastboot or the ACM shell).
+
 Not provisioned yet: Wi-Fi provisioning, telephony/VoLTE (dmail is enabled
 with an untested SDM845 IPA data-path config), audio/sensor/voice-call
 testing on the phone (sdm845 HiFi and Voice Call UCM profiles plus the
-sensor stack are installed), GPU-specific device configuration, Phonewave's
-full rescue early userspace (the custom initramfs now mounts the boot tail),
-disk resize to the full userdata partition, automatic update setup, and a
-linux-perpetua kernel (see `docs/denial-next.md`). The Denial packages and
-device profile are installed, but the remaining hardware integration and
-validation that would make the phone usable day-to-day is the next step.
+sensor stack are installed), GPU-specific device configuration, disk resize
+to the full userdata partition, automatic update setup, and a linux-perpetua
+kernel (see `docs/denial-next.md`). The Denial packages and device profile
+are installed, but the remaining hardware integration and validation that
+would make the phone usable day-to-day is the next step.
 
 ## How it works
 
 - `flake.nix` pins the ALARM tarball, the pmOS kernel APK and the OnePlus
-  firmware APK by SHA-256; builds the static-busybox initramfs with Nix,
-  vendors the Denial repository key in `denial/`, and provides a static
-  aarch64 qemu for x86_64 hosts.
+  firmware APK by SHA-256; builds the initramfs with Nix (static aarch64
+  busybox + dropbear, the Phonewave-derived rescue fastboot/key-held helpers
+  and Terminus 16x32 font in `initramfs/rescue/`, `erofs.ko`, `evdev.ko` and
+  the USB gadget function modules), vendors the Denial repository key in
+  `denial/`, and provides a static aarch64 qemu for x86_64 hosts.
 - `scripts/build-enchilada.sh` extracts the APKs, builds the device's EROFS
   boot tail (`mkfs.erofs`, with kernel modules, `phone.conf`, dmail and
   Denial output settings), packs `boot.img` with `mkbootimg`, appends the
@@ -154,10 +169,14 @@ validation that would make the phone usable day-to-day is the next step.
 - `scripts/make-rootfs.sh` unpacks ALARM, applies `rootfs-overlay/`, adds
   kernel modules (bare base only; Denial builds mount the boot tail) and
   firmware plus the firmware package's `/usr/share/qcom` sensor/DSP data.
-  The initramfs loads the kernel's `erofs.ko`, finds the active `boot`
-  partition, computes the header's tail offset, checks the EROFS magic, and
-  mounts the tail read-only at `/usr/lib/modules`. In the bare base build the
-  modules stay inline in the rootfs. With Denial enabled it mounts private
+  The initramfs loads the kernel's `erofs.ko`, mounts `userdata` read-only to
+  check it, finds the active `boot` partition by its EROFS tail magic,
+  computes the header's tail offset, checks the magic at that position, and
+  mounts the tail read-only at `/usr/lib/modules` before remounting the root
+  read-write. In the bare base build the modules stay inline in the rootfs
+  and the boot image has no tail. The initramfs also includes `evdev.ko`;
+  the configfs gadget controller and input drivers are built into the pmOS
+  kernel. With Denial enabled it mounts private
   `/dev`, `/proc`, `/run`, `/tmp`, registers a fresh `binfmt_misc` entry for
   the static `qemu-aarch64` (x86_64 hosts), initializes a throwaway pacman
   keyring with the ALARM + Denial keys, and runs Arch's own pacman inside the
