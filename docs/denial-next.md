@@ -1,11 +1,34 @@
 # From bare Arch Linux ARM to Denial Mobile on the OnePlus 6
 
+## Status
+
+- Stage 1 (bare ALARM base with USB networking): done (`ENCHILADA_DENIAL=0`).
+- Stage 2 (Denial + apps + Phonewave system package rootfs): done in this
+  repo (`ENCHILADA_DENIAL=1`, the default). The rootfs now installs from
+  Denial's signed repositories before Arch Linux ARM's, uses the pinned
+  Denial repository key, runs `phonewave-system`'s repository/NoExtract
+  setup and first-boot `setup-session`, and can optionally add Droidloom
+  (`ENCHILADA_DROIDLOOM=1`).
+- Stage 3 (initial Phonewave device profile): `device/oneplus-enchilada/`
+  carries `device.toml` (verified against the pmOS 7.1-rc1 DTB/panel and
+  pm8xxx/pm8998 nodes), `boot/tail/phone.conf` (enables `dmail` and
+  `rtc-offset`), an SDM845 IPA v3.5.1 `dmail/device.toml` derived from
+  mainline `ipa_data-v3.5.1.c`, `denial/outputs.conf` for the 1080×2280 @
+  60 Hz panel, and the PMI8998 haptics udev rule. The build installs the
+  rootfs part and places the tail files under
+  `/usr/lib/modules/7.1.0-rc1-sdm845/` for Phonewave's services.
+- Still open: stock-firmware bindings and `sensors=sdsp` on the physical
+  `vendor_a`/`odm_a` partitions (Phonewave's `stock-sensors` expects
+  logical partitions inside `super`), audio UCM/voice profile, camera
+  tuning, packing the tail into the boot image with Phonewave's early
+  userspace, and hardware validation of the dmail data path. The phone
+  still needs these to become a usable daily Denial device.
+
 ## Short answer to "how hard is it?"
 
-Stage 1 (this repo: a booting ALARM base with USB networking) removes the
-kernel/boot/rootfs unknowns. Denial Mobile itself is **not a separate OS
-port**: Denial's own image builder produces one generic Arch Linux ARM
-`userdata.img` and needs from the phone only:
+Denial Mobile itself is **not a separate OS port**: Denial's own image builder
+produces one generic Arch Linux ARM `userdata.img` and needs from the phone
+only:
 
 1. a working mainline kernel on the active boot partition (Perpetua in
    Denial's builds, or the sdm845-mainline 7.x kernel used here),
@@ -20,7 +43,8 @@ So on top of this base the work is roughly:
 | Step | Effort |
 |---|---|
 | Boot ALARM over USB on enchilada (this repo) | done/being tested |
-| Add `archlinuxarm-keyring` + Denial pacman repos and install `denial`, apps, Droidloom, phonewave-system on a copy of the rootfs | days |
+| Add Denial repos + `denial`, apps, `phonewave-system` to the rootfs (this repo) | done (`denial/`, `scripts/make-rootfs.sh`) |
+| Add Droidloom Android runtime (unsigned repo, opt-in) | done behind `ENCHILADA_DROIDLOOM=1`; needs boot testing |
 | Port Phonewave `devices/oneplus-enchilada/`: `device.toml` hardware facts, UCM/voice profile, udev/haptics/rtc units, and a boot image (kernel + modules erofs tail) | ~1–2 weeks |
 | Suspend, modem/data/voice, camera tuning, Droidloom setup | weeks |
 | Optional: replace the pmOS kernel with a Linux Perpetua build (`devices/enchilada/{device,kernel.config}` + `/chosen/fdt-handoff` in the DTS, `devices/handoff/test` + `devices/check`) | ~1–3 weeks |
@@ -30,33 +54,52 @@ fingerprint, partial camera), not the distro plumbing.
 
 ## Concrete next steps in this repo
 
-1. **Install Denial repos into the rootfs overlay**
-   - Add `etc/pacman.d/denial.conf` (or a separate pacman config):
-     `[denial] Server = https://packages.denialwm.org/arch/$arch`,
-     `[denial-phone] Server = https://packages.denialwm.org/phone/$arch`,
-     plus the Denial key from `phonewave/image/rootfs/usr/share/phonewave-system/denial-repo-key.asc`.
-   - Run pacman for the aarch64 rootfs (qemu-user) or add a `nix` derivation
-     that uses `image/build` from `denialwm/phonewave` (which already runs
-     ARM pacman/hooks through qemu in a user namespace).
-2. **Device files**
-   - Create `phones/oneplus-enchilada/` modelled on
-     `denialwm/phonewave:devices/aston`:
-     - `device.toml`: codename, model, soc sdm845, dtb
-       `qcom/sdm845-oneplus-enchilada`, display 1080×2280, touch controller
-       (RMI4 / `rmi_i2c`), haptics (`qcom-spmi-haptics`), audio UCM.
-     - `boot/`: wrap this repo's `boot.img` (or a Perpetua kernel with modules
-       erofs tail) using Denial's `devices/boot/android-*` tooling (OnePlus 6
-       is pre-GKI, header v0/v2, no `init_boot`).
-     - `rootfs/`: enable `zram-swap`, `rtc-offset`, `hapticd`,
-       `callaudio`/UCM config, USB gadget setup consistent with Denial's
-       initramfs.
-3. **Kernel path**
+1. **Finish Phonewave device files (`device/oneplus-enchilada/`)**
+   - Done: `device.toml`, `boot/tail/phone.conf` (`dmail`, `rtc-offset`),
+     `boot/tail/dmail/device.toml` (SDM845 IPA v3.5.1 endpoints),
+     `boot/tail/denial/outputs.conf`, the PMI8998 haptics udev rule, and
+     build installation into the rootfs and kernel module folder.
+   - Stock firmware / sensors: the OnePlus 6 has physical `vendor_a`/`odm_a`
+     partitions (no `super`), so Phonewave's `stock-sensors` cannot stage the
+     sensor config yet. Add a physical-partition reader for
+     `/run/hexagonrpcd` and a `stock-firmware.conf` layout for vendor, odm
+     and modem, then enable `sensors=sdsp`.
+   - Audio: add the WCD9340 UCM profile and voice-call setup (mainline
+     sdm845 uses `qcom,sdm845-sndcard`, WCD9340 codec, MAX98927 speaker
+     amp).
+   - Boot image: migrate from this repo's minimal busybox initramfs to
+     Phonewave's early userspace (`image/init-boot` / `image/boot-tail`) or
+     teach the current initramfs to mount the erofs tail; the OnePlus 6
+     boot partition is 64 MiB and uses header v1 (the current build uses
+     header v0), so the tail must fit with stock firmware kept in its
+     partitions.
+   - Model the finished directory on `denialwm/phonewave:devices/aston`
+     (or another sdm845-era device) so it can be submitted upstream.
+
+2. **Kernel path**
    - Short term: keep the pmOS `linux-postmarketos-qcom-sdm845` 7.1-rc1
-     kernel (boots today).
+     kernel (boots today). The ALARM root also has an unused ALARM kernel
+     package that pacman updates; consider excluding it from the image once
+     the boot path is final.
    - Long term: add `devices/enchilada` to `denialwm/linux-perpetua` with
      the `/chosen/fdt-handoff` node for the stock OnePlus 6 dtbo/FDT,
      `arch/arm64/configs/sdm845.config` fragment and an `android-v2` boot
      adapter test; then switch the boot image to that kernel.
+
+3. **First-boot / hardware bring-up**
+   - Boot the Denial-enabled image and check that `denial.service` reaches
+     setup mode, SSH works at `10.77.71.2`, and the shared Phonewave
+     services don't break boot on sdm845 (`mesa-denial` is currently the
+     upstream shared package set; verify the Adreno 630 path or pin a
+     different Mesa).
+   - Verify `pacman-keyring.service` creates the phone's keyring and
+     `pacman -Syu` works with the Denial repos first.
+   - Then add modem/telephony, audio UCM, suspend and camera work per the
+     Phonewave device port.
+
 4. **Flashing**
    - Keep the safe pattern from `scripts/flash-enchilada.sh`: active slot
      only, boot + userdata, hash check, no slot switch.
+   - Denial's upstream `init_boot`/rescue fastboot flow is for its own boot
+     images; if this repo stays on Android-v0 `boot.img`, the existing
+     fastboot script remains the install path.

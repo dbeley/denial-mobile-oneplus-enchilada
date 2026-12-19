@@ -1,9 +1,13 @@
-# OnePlus 6 (enchilada) — Arch Linux ARM base
+# OnePlus 6 (enchilada) — Arch Linux ARM + Denial Mobile base
 
-NixOS-first, reproducible build of a **bare Arch Linux ARM (aarch64)** system
-for the OnePlus 6, intended as the stepping stone to Denial Mobile on this
-phone. Everything needed to build and flash comes from the flake; nothing
-from Arch/Debian hosts is required.
+NixOS-first, reproducible build of an Arch Linux ARM (aarch64) system for the
+OnePlus 6. By default the rootfs is a Denial Mobile / Phonewave system:
+Denial's compositor and apps, `phonewave-system`, the shared Phonewave package
+set, and Denial's signed pacman repositories. Set `ENCHILADA_DENIAL=0` for the
+bare Arch Linux ARM base from stage 1.
+
+Everything needed to build and flash comes from the flake; nothing from
+Arch/Debian hosts is required.
 
 What the build produces in `out/oneplus-enchilada/`:
 
@@ -14,12 +18,26 @@ What the build produces in `out/oneplus-enchilada/`:
 | `flash.sh` | standalone copy of the flash script |
 | `oneplus-enchilada.sha256` | checksums of `boot.img` and `rootfs.img` |
 
-The rootfs is the official generic Arch Linux ARM aarch64 tarball (pinned by
-hash) plus a small overlay: sshd enabled with root login over the USB gadget
-network, `systemd-networkd` on `usb0` (172.16.42.1/24), an ECM+ACM USB gadget
-unit, serial getty on `ttyMSM0`/`ttyGS0`, and the OnePlus 6 mainline kernel
-modules + firmware (from postmarketOS' `linux-postmarketos-qcom-sdm845` and
-`firmware-oneplus-sdm845` packages).
+The rootfs starts from the official generic Arch Linux ARM aarch64 tarball
+(pinned by hash), then adds:
+
+- the small overlay in `rootfs-overlay/`: USB gadget service, serial gettys,
+  sshd with root password login for bring-up, systemd-networkd (and a static
+  172.16.42.1/24 `usb0` network only in the bare base build);
+- the OnePlus 6 mainline kernel modules + firmware (from postmarketOS'
+  `linux-postmarketos-qcom-sdm845` and `firmware-oneplus-sdm845` packages);
+- with `ENCHILADA_DENIAL=1` (default): Denial, `denial-flutter-engine`, the
+  Denial apps, `phonewave-system` and its shared dependency set (packages from
+  `denial/packages.list`, pinned Denial repo key in `denial/`), installed by
+  Arch's own pacman inside the chroot. `phonewave-system` also supplies the
+  phone's `/etc/pacman.d/denial.conf`, USB network (10.77.71.2/30), sshd
+  key-only defaults, setup-mode `denial.service` drop-in, and first-boot
+  pacman keyring service;
+- the OnePlus 6 Phonewave device profile in `device/oneplus-enchilada/`:
+  `device.toml` hardware facts, the tail files (`phone.conf` enabling
+  `dmail` and `rtc-offset`, SDM845 IPA endpoints, Denial panel
+  `outputs.conf`) placed in `/usr/lib/modules/7.1.0-rc1-sdm845/`, and the
+  PMI8998 haptics udev rule.
 
 ## Build and flash on NixOS
 
@@ -33,9 +51,20 @@ Useful environment variables:
 | Variable | Default | Purpose |
 |---|---|---|
 | `ENCHILADA_OUT` | `./out/oneplus-enchilada` | output directory |
-| `ENCHILADA_ROOTFS_SIZE` | `6G` | ext4 filesystem size (the userdata partition is larger; resize later) |
+| `ENCHILADA_DENIAL` | `1` | install Denial/Phonewave packages from the signed repos; `0` builds the bare ALARM base |
+| `ENCHILADA_DROIDLOOM` | `0` | also add Droidloom's repository and install `droidloom-runtime`/`droidloom-image` (unsigned HTTPS repo, large); requires `ENCHILADA_DENIAL=1` |
+| `ENCHILADA_ROOTFS_SIZE` | auto | ext4 filesystem size; auto is content + 25% + 512 MiB (min 2 GiB), override e.g. `8G` |
+| `ENCHILADA_PACMAN_CACHE` | work dir | cache downloaded Arch/Denial packages between builds |
+| `TMPDIR` | `/tmp` | build work directory (needs room for the installed root, package cache and raw ext4 image) |
 
-NixOS prerequisites for fastboot (current nixpkgs):
+Build prerequisites on NixOS:
+
+- unprivileged user namespaces with a subordinate UID/GID range
+  (`unshare --map-auto --map-root-user` must work; this is how the rootfs
+  installation runs without host root and without fakeroot);
+- for fastboot flashing, current nixpkgs uses systemd's built-in uaccess
+  rules; put the tools in your environment if you want them outside the
+  flake apps:
 
 ```nix
 environment.systemPackages = [ pkgs.android-tools ];
@@ -51,6 +80,7 @@ also want `fastboot`/`adb` in your normal shell. On older NixOS releases
 
 Then unplug/replug the phone or reload udev, put the phone in fastboot
 (Volume Up + Power), and run the flash app. The flash script:
+
 - verifies the sha256 file,
 - checks `fastboot getvar product` is `enchilada`,
 - writes only `boot_<active-slot>` and `userdata`,
@@ -70,39 +100,77 @@ The kernel command line is `console=ttyMSM0,115200`; the initramfs finds the
 GPT partition named `userdata` (via `/sys/class/block/sd*/uevent`), mounts
 its ext4 root read-write and `switch_root`s into systemd.
 
-Log in over USB:
+**Denial build (default).** `phonewave-system` configures `usb0` as
+`10.77.71.2/30` with a DHCP server for the host (`10.77.71.1`), and sshd listens
+on `10.77.71.2`. The stage-1 static `172.16.42.1/24` network file is omitted.
+On the NixOS host, find the new USB interface (`ip -br link`, usually
+`enp...` or `usb0`) and either take DHCP or set the address statically:
 
-1. On the NixOS host, find the new USB interface (`ip -br link`, usually
-   `enp...` or `usb0`).
-2. Give the host an address: `sudo ip addr add 172.16.42.2/24 dev <iface>`
-   and `sudo ip link set <iface> up`.
-3. `ssh root@172.16.42.1` — the Arch Linux ARM default root password is
-   `root` (user `alarm` also exists with password `alarm`).
+```sh
+sudo ip addr add 10.77.71.1/30 dev <iface>
+sudo ip link set <iface> up
+ssh root@10.77.71.2
+```
+
+The ALARM default root password is `root` (user `alarm` also exists with
+password `alarm`); password SSH is kept for bring-up even though
+`phonewave-system` defaults to key-only. On first boot the phone starts in
+Denial's setup mode (`denial-setup`, no user account yet) and creates its own
+pacman keyring (`pacman-keyring.service`); the Denial repositories are listed
+before Arch's in `/etc/pacman.conf`.
+
+**Bare base (`ENCHILADA_DENIAL=0`).** The stage-1 static network applies
+instead: give the host `172.16.42.2/24` on the USB interface and
+`ssh root@172.16.42.1`.
 
 There is also a getty on the USB ACM serial node (host `/dev/ttyACM*`) and on
-the debug UART kernel console.
+the debug UART kernel console in both builds.
 
-Not provisioned in this first stage (see `docs/denial-next.md`): Wi-Fi,
-modem/telephony, GUI/compositor, Denial packages, disk resize to the full
-userdata partition, automatic update setup.
+Not provisioned yet: Wi-Fi, modem/telephony (dmail is enabled with an
+untested SDM845 IPA data-path config), audio UCM/voice profiles, sensors
+(`sensors=sdsp` is staged in `device/oneplus-enchilada/boot/tail/phone.conf`
+but left off until Phonewave's `stock-sensors` reads the physical
+`vendor_a`/`odm_a` partitions), GPU-specific device configuration, Phonewave
+stock-firmware bindings and boot tail / early userspace for sdm845, disk
+resize to the full userdata partition, automatic update setup, and a
+linux-perpetua kernel (see `docs/denial-next.md`). The Denial packages and
+device profile are installed, but the hardware-specific Phonewave device
+integration that would make the phone usable day-to-day is the next step.
 
 ## How it works
 
 - `flake.nix` pins the ALARM tarball, the pmOS kernel APK and the OnePlus
-  firmware APK by SHA-256; builds the static-busybox initramfs with Nix.
+  firmware APK by SHA-256; builds the static-busybox initramfs with Nix,
+  vendors the Denial repository key in `denial/`, and provides a static
+  aarch64 qemu for x86_64 hosts.
 - `scripts/build-enchilada.sh` extracts the APKs, packs `boot.img` with
-  `mkbootimg`, then runs `scripts/make-rootfs.sh` under `fakeroot` so
-  ownership and setuid bits are correct without root or user namespaces.
+  `mkbootimg`, then runs `scripts/make-rootfs.sh` inside an unprivileged user
+  namespace (no fakeroot, no host root needed).
 - `scripts/make-rootfs.sh` unpacks ALARM, applies `rootfs-overlay/`, adds
-  kernel modules and firmware, enables the services, and writes a sparse
-  ext4 image with `mke2fs -d` + `img2simg`.
+  kernel modules and firmware. With Denial enabled it mounts private
+  `/dev`, `/proc`, `/run`, `/tmp`, registers a fresh `binfmt_misc` entry for
+  the static `qemu-aarch64` (x86_64 hosts), initializes a throwaway pacman
+  keyring with the ALARM + Denial keys, and runs Arch's own pacman inside the
+  chroot against Denial's repositories before ALARM's to install the package
+  list. It then runs `phonewave-system`'s `pacman-repos`,
+  `pacman-noextract` and `setup-session`, copies the OnePlus 6 device rootfs
+  overlay and tail files (`device/oneplus-enchilada/`) into the rootfs,
+  removes the throwaway keyring, and writes a sparse ext4 image with
+  `mke2fs -d` + `img2simg`. The Android-sparse image is sized automatically
+  from the content.
 - `scripts/flash-enchilada.sh` verifies hashes and flashes only the active
   slot's boot + userdata.
 
+The ALARM tarball, kernel, firmware and Denial key are pinned by hash, but
+Arch Linux ARM and Denial packages are fetched from their live repositories,
+so a rebuild can pick up package updates.
+
 ## Hardware status ceiling
 
-Same as the shared mainline sdm845 OnePlus 6 support: display (though no
-compositor installed yet), touch, USB, Wi-Fi (ath10k), Bluetooth, audio
-(needs UCM), sensors work at kernel level; camera partial, fingerprint
-unsupported, calls/VoLTE unverified. This repo's stage 1 only guarantees
-the kernel/rootfs boot path and USB networking.
+Same as the shared mainline sdm845 OnePlus 6 support: display (Denial's
+compositor is installed; boot verification on this device is still pending),
+touch, USB, Wi-Fi (ath10k), Bluetooth, audio (needs UCM), sensors work at
+kernel level; camera partial, fingerprint unsupported, calls/VoLTE unverified.
+The Denial install is the first stage of the software stack; booting the full
+Denial session still needs the device files and boot tail described in
+`docs/denial-next.md`.
