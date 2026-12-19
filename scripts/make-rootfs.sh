@@ -54,6 +54,13 @@ install -d "$ROOT/usr/lib/modules"
 cp -a "$ENCHILADA_KERNEL_DIR/usr/lib/modules/." "$ROOT/usr/lib/modules/"
 install -d "$ROOT/usr/lib/firmware"
 cp -a "$ENCHILADA_FIRMWARE_DIR/usr/lib/firmware/." "$ROOT/usr/lib/firmware/"
+# The pmOS firmware package also carries the OnePlus 6's stock sensor config
+# and registry (and ADSP/audio data) under /usr/share/qcom. The device's
+# sensors staging helper serves the sensor files from there.
+if [ -d "$ENCHILADA_FIRMWARE_DIR/usr/share/qcom" ]; then
+	install -d "$ROOT/usr/share/qcom"
+	cp -a "$ENCHILADA_FIRMWARE_DIR/usr/share/qcom/." "$ROOT/usr/share/qcom/"
+fi
 
 echo "== enable services =="
 ln -sf /usr/lib/systemd/system/sshd.service \
