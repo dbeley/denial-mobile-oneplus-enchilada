@@ -5,9 +5,9 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
 
 - `device.toml` — hardware facts (sdm845, Samsung SOFEF00 AMOLED
   1080×2280 @ 60 Hz, Synaptics RMI4 touch, PMI8998 haptics, PM8998 RTC).
-- `boot/tail/` — files installed into the running kernel release directory
-  (`/usr/lib/modules/7.1.0-rc1-sdm845/` in this build, where Phonewave's
-  services look for a boot-image tail):
+- `boot/tail/` — packed after the kernel/DTB in the boot image's EROFS tail,
+  mounted read-only at `/usr/lib/modules/7.1.0-rc1-sdm845/` by the
+  initramfs (where Phonewave's services look for a boot-image tail):
   - `phone.conf` turns on `dmail`, `sensors=sdsp` and `rtc-offset`.
   - `dmail/device.toml` has the SDM845 IPA v3.5.1 endpoints derived from
     mainline `ipa_data-v3.5.1.c` (`rx = 2`, `tx = 10`); untested on phone.
@@ -38,7 +38,7 @@ Sensor axis orientation (`steinerd/top`) is not calibrated yet: it defaults
 to `+y`. On the phone, stand it upright and check `steinerctl raw accel 25`,
 then add `boot/tail/steinerd/top` (`+x`, `-y`, `-x` or `+y`).
 
-Still missing for a full Phonewave device: camera tuning, packing the tail
-into the boot image with Phonewave's early userspace (`image/init-boot` /
-`image/boot-tail`), and on-phone validation of the audio/sensor/modem
-routes.
+Still missing for a full Phonewave device: camera tuning, Phonewave's full
+rescue early userspace (`image/init-boot` with dropbear/fastboot; this repo
+uses its own initramfs and mounts the same EROFS tail layout), and on-phone
+validation of the audio/sensor/modem routes.

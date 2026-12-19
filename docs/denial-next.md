@@ -19,13 +19,16 @@
   serving the stock sensor config/registry from `firmware-oneplus-sdm845`'s
   `/usr/share/qcom` files (the phone has no `super` partition), and the
   sdm845-mainline OnePlus 6 ALSA UCM profile (`OnePlus/enchilada`, HiFi and
-  Voice Call, `conf.d/sdm845/OnePlus 6.conf`). The build installs the rootfs
-  part, copies `/usr/share/qcom`, and places the tail files under
-  `/usr/lib/modules/7.1.0-rc1-sdm845/` for Phonewave's services.
+  Voice Call, `conf.d/sdm845/OnePlus 6.conf`). The build builds the EROFS
+  boot tail (kernel modules + device tail) with `mkfs.erofs`, appends it to
+  `boot.img` after the DTB, and mounts it at `/usr/lib/modules` from the
+  initramfs (which loads the kernel's `erofs.ko`); the Denial rootfs carries
+  no kernel modules. It installs the rootfs part and copies
+  `/usr/share/qcom` from the firmware package.
 - Still open: camera tuning, sensor axis calibration (`steinerd/top`),
-  packing the tail into the boot image with Phonewave's early userspace,
-  and hardware validation of modem, audio, sensors and Voice Call. The
-  phone still needs these to become a usable daily Denial device.
+  Phonewave's rescue early userspace (`image/init-boot`), and hardware
+  validation of modem, audio, sensors and Voice Call. The phone still needs
+  these to become a usable daily Denial device.
 
 ## Short answer to "how hard is it?"
 
@@ -63,7 +66,7 @@ fingerprint, partial camera), not the distro plumbing.
      endpoints), `boot/tail/denial/outputs.conf`, the PMI8998 haptics udev
      rule, the `stock-sensors` helper/drop-in serving the firmware
      package's sensor config and registry, and build installation into the
-     rootfs and kernel module folder.
+     rootfs and the boot image's EROFS tail.
    - Sensors: verify `steinerctl list` shows accel/gyro/light/proximity and
      calibrate `steinerd/top` (`+x`, `-x`, `-y` or `+y`) with
      `steinerctl raw accel 25` on the phone; add `boot/tail/steinerd/top`.
@@ -71,12 +74,17 @@ fingerprint, partial camera), not the distro plumbing.
      and Voice Call earpiece/mic; verify `alsaucm`/PipeWire profiles and
      callaudio switching on the phone. The call path also needs the modem
      and Q6Voice.
-   - Boot image: migrate from this repo's minimal busybox initramfs to
-     Phonewave's early userspace (`image/init-boot` / `image/boot-tail`) or
-     teach the current initramfs to mount the erofs tail; the OnePlus 6
-     boot partition is 64 MiB and uses header v1 (the current build uses
-     header v0), so the tail must fit with stock firmware kept in its
-     partitions.
+   - Boot image (done): the build packs the kernel modules and device tail
+     into an EROFS filesystem (`mkfs.erofs`, ~23 MiB) appended to `boot.img`
+     after the DTB, fitting the 64 MiB boot partition (header v0, total
+     ~40 MiB). The initramfs loads the kernel's `erofs.ko`, finds the active
+     `boot` partition, computes the tail offset from the header and checks
+     the EROFS magic, then mounts it at `/usr/lib/modules`; the Denial
+     rootfs carries no kernel modules.
+   - Still open for boot: optionally replace the minimal initramfs with
+     Phonewave's early userspace (`image/init-boot`) for its rescue/fastboot
+     and SSH services; stock firmware remains in the rootfs rather than
+     being bound from stock partitions.
    - Model the finished directory on `denialwm/phonewave:devices/aston`
      (or another sdm845-era device) so it can be submitted upstream.
 

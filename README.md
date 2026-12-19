@@ -14,7 +14,7 @@ What the build produces in `out/oneplus-enchilada/`:
 | File | What it is |
 |---|---|
 | `rootfs.img` | Android-sparse ext4 image, label `ALARM`, flashed to `userdata` |
-| `boot.img` | header v0 boot image: mainline sdm845 kernel (`7.1.0-rc1-sdm845`), `sdm845-oneplus-enchilada.dtb` in `second`, minimal initramfs |
+| `boot.img` | header v0 boot image: mainline sdm845 kernel (`7.1.0-rc1-sdm845`), `sdm845-oneplus-enchilada.dtb` in `second`, minimal initramfs, and, in Denial builds, an appended EROFS boot tail with the kernel modules + device tail |
 | `flash.sh` | standalone copy of the flash script |
 | `oneplus-enchilada.sha256` | checksums of `boot.img` and `rootfs.img` |
 
@@ -36,10 +36,10 @@ The rootfs starts from the official generic Arch Linux ARM aarch64 tarball
 - the OnePlus 6 Phonewave device profile in `device/oneplus-enchilada/`:
   `device.toml` hardware facts, the tail files (`phone.conf` enabling
   `dmail`, `sensors=sdsp` and `rtc-offset`, SDM845 IPA endpoints, Denial
-  panel `outputs.conf`) placed in `/usr/lib/modules/7.1.0-rc1-sdm845/`,
-  the PMI8998 haptics udev rule, an sdm845 audio UCM profile (OnePlus 6
-  HiFi and Voice Call), and a device-specific sensor staging helper that
-  serves the stock sensor config/registry from the pmOS
+  panel `outputs.conf`) packed after the kernel/DTB in the boot image's
+  EROFS tail, the PMI8998 haptics udev rule, an sdm845 audio UCM profile
+  (OnePlus 6 HiFi and Voice Call), and a device-specific sensor staging
+  helper that serves the stock sensor config/registry from the pmOS
   `firmware-oneplus-sdm845` package's `/usr/share/qcom` data.
 
 ## Build and flash on NixOS
@@ -132,12 +132,12 @@ the debug UART kernel console in both builds.
 Not provisioned yet: Wi-Fi provisioning, telephony/VoLTE (dmail is enabled
 with an untested SDM845 IPA data-path config), audio/sensor/voice-call
 testing on the phone (sdm845 HiFi and Voice Call UCM profiles plus the
-sensor stack are installed), GPU-specific device configuration, boot tail /
-early userspace for sdm845, disk resize to the full userdata partition,
-automatic update setup, and a linux-perpetua kernel (see
-`docs/denial-next.md`). The Denial packages and device profile are
-installed, but the remaining hardware integration and validation that would
-make the phone usable day-to-day is the next step.
+sensor stack are installed), GPU-specific device configuration, Phonewave's
+full rescue early userspace (the custom initramfs now mounts the boot tail),
+disk resize to the full userdata partition, automatic update setup, and a
+linux-perpetua kernel (see `docs/denial-next.md`). The Denial packages and
+device profile are installed, but the remaining hardware integration and
+validation that would make the phone usable day-to-day is the next step.
 
 ## How it works
 
@@ -145,12 +145,19 @@ make the phone usable day-to-day is the next step.
   firmware APK by SHA-256; builds the static-busybox initramfs with Nix,
   vendors the Denial repository key in `denial/`, and provides a static
   aarch64 qemu for x86_64 hosts.
-- `scripts/build-enchilada.sh` extracts the APKs, packs `boot.img` with
-  `mkbootimg`, then runs `scripts/make-rootfs.sh` inside an unprivileged user
-  namespace (no fakeroot, no host root needed).
+- `scripts/build-enchilada.sh` extracts the APKs, builds the device's EROFS
+  boot tail (`mkfs.erofs`, with kernel modules, `phone.conf`, dmail and
+  Denial output settings), packs `boot.img` with `mkbootimg`, appends the
+  tail after the DTB within the 64 MiB boot partition, then runs
+  `scripts/make-rootfs.sh` inside an unprivileged user namespace (no
+  fakeroot, no host root needed).
 - `scripts/make-rootfs.sh` unpacks ALARM, applies `rootfs-overlay/`, adds
-  kernel modules, firmware and the firmware package's `/usr/share/qcom`
-  sensor/DSP data. With Denial enabled it mounts private
+  kernel modules (bare base only; Denial builds mount the boot tail) and
+  firmware plus the firmware package's `/usr/share/qcom` sensor/DSP data.
+  The initramfs loads the kernel's `erofs.ko`, finds the active `boot`
+  partition, computes the header's tail offset, checks the EROFS magic, and
+  mounts the tail read-only at `/usr/lib/modules`. In the bare base build the
+  modules stay inline in the rootfs. With Denial enabled it mounts private
   `/dev`, `/proc`, `/run`, `/tmp`, registers a fresh `binfmt_misc` entry for
   the static `qemu-aarch64` (x86_64 hosts), initializes a throwaway pacman
   keyring with the ALARM + Denial keys, and runs Arch's own pacman inside the
