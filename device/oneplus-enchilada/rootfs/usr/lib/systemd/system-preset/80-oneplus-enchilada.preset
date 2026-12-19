@@ -1,0 +1,5 @@
+# Keep alsactl from restoring a stale mixer state over the OnePlus 6 UCM
+# BootSequence, which leaves the MAX98927 speaker silent.
+# https://gitlab.postmarketos.org/postmarketOS/pmaports/-/issues/3747
+disable alsa-restore.service
+disable alsa-state.service
