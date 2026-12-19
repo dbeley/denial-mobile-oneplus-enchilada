@@ -39,6 +39,14 @@
           # Static aarch64 busybox for the initramfs.
           busybox = pkgs.pkgsCross.aarch64-multiplatform.pkgsStatic.busybox;
 
+          # Static aarch64 qemu for running pacman hooks/scripts in the
+          # aarch64 rootfs during the image build (x86_64-linux hosts only).
+          qemuUser =
+            if system == "x86_64-linux" then
+              "${pkgs.pkgsStatic.qemu-user}/bin/qemu-aarch64"
+            else
+              "";
+
           initramfs = pkgs.stdenvNoCC.mkDerivation {
             name = "oneplus-enchilada-initramfs.cpio.gz";
             dontUnpack = true;
@@ -71,12 +79,13 @@
             libarchive
             util-linux
             e2fsprogs
-            fakeroot
             android-tools
             python3
             kmod
             gnused
             gnugrep
+            gnupg
+            pacman
           ];
 
           buildEnchilada = pkgs.writeShellApplication {
@@ -88,6 +97,11 @@
               export ENCHILADA_FIRMWARE_APK="${firmwareApk}"
               export ENCHILADA_INITRAMFS="${initramfs}"
               export ENCHILADA_OVERLAY="${./rootfs-overlay}"
+              export ENCHILADA_DENIAL_KEY="${./denial/denial-repo-key.asc}"
+              export ENCHILADA_DENIAL_CONF="${./denial/denial.conf}"
+              export ENCHILADA_DROIDLOOM_CONF="${./denial/droidloom.conf}"
+              export ENCHILADA_PACKAGE_LIST="${./denial/packages.list}"
+              export ENCHILADA_QEMU="${qemuUser}"
               exec bash ${./scripts/build-enchilada.sh} "$@"
             '';
           };
@@ -128,7 +142,6 @@
           devShells.default = pkgs.mkShell {
             packages = runtime ++ [
               pkgs.android-tools
-              pkgs.fakeroot
             ];
           };
         };

@@ -1,0 +1,12 @@
+# Denial, its apps and Phonewave system installed when ENCHILADA_DENIAL=1.
+# phonewave-system pulls phonewave-image, which is the shared set every
+# Phonewave image has (Arch Linux ARM base packages plus Phonewave's
+# services, apps and Arch replacements).
+denial
+denial-flutter-engine
+denial-app-packages
+denial-app-calls
+denial-app-camera
+denial-app-messages
+denial-app-sensors
+phonewave-system
