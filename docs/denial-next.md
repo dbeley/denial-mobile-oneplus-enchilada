@@ -9,20 +9,23 @@
   Denial repository key, runs `phonewave-system`'s repository/NoExtract
   setup and first-boot `setup-session`, and can optionally add Droidloom
   (`ENCHILADA_DROIDLOOM=1`).
-- Stage 3 (initial Phonewave device profile): `device/oneplus-enchilada/`
+- Stage 3 (Phonewave device profile): `device/oneplus-enchilada/`
   carries `device.toml` (verified against the pmOS 7.1-rc1 DTB/panel and
-  pm8xxx/pm8998 nodes), `boot/tail/phone.conf` (enables `dmail` and
-  `rtc-offset`), an SDM845 IPA v3.5.1 `dmail/device.toml` derived from
-  mainline `ipa_data-v3.5.1.c`, `denial/outputs.conf` for the 1080×2280 @
-  60 Hz panel, and the PMI8998 haptics udev rule. The build installs the
-  rootfs part and places the tail files under
+  pm8xxx/pm8998 nodes), `boot/tail/phone.conf` (enables `dmail`,
+  `sensors=sdsp` and `rtc-offset`), an SDM845 IPA v3.5.1
+  `dmail/device.toml` derived from mainline `ipa_data-v3.5.1.c`,
+  `denial/outputs.conf` for the 1080×2280 @ 60 Hz panel, the PMI8998
+  haptics udev rule, a device-specific `stock-sensors` helper/drop-in
+  serving the stock sensor config/registry from `firmware-oneplus-sdm845`'s
+  `/usr/share/qcom` files (the phone has no `super` partition), and the
+  sdm845-mainline OnePlus 6 ALSA UCM profile (`OnePlus/enchilada`, HiFi and
+  Voice Call, `conf.d/sdm845/OnePlus 6.conf`). The build installs the rootfs
+  part, copies `/usr/share/qcom`, and places the tail files under
   `/usr/lib/modules/7.1.0-rc1-sdm845/` for Phonewave's services.
-- Still open: stock-firmware bindings and `sensors=sdsp` on the physical
-  `vendor_a`/`odm_a` partitions (Phonewave's `stock-sensors` expects
-  logical partitions inside `super`), audio UCM/voice profile, camera
-  tuning, packing the tail into the boot image with Phonewave's early
-  userspace, and hardware validation of the dmail data path. The phone
-  still needs these to become a usable daily Denial device.
+- Still open: camera tuning, sensor axis calibration (`steinerd/top`),
+  packing the tail into the boot image with Phonewave's early userspace,
+  and hardware validation of modem, audio, sensors and Voice Call. The
+  phone still needs these to become a usable daily Denial device.
 
 ## Short answer to "how hard is it?"
 
@@ -55,18 +58,19 @@ fingerprint, partial camera), not the distro plumbing.
 ## Concrete next steps in this repo
 
 1. **Finish Phonewave device files (`device/oneplus-enchilada/`)**
-   - Done: `device.toml`, `boot/tail/phone.conf` (`dmail`, `rtc-offset`),
-     `boot/tail/dmail/device.toml` (SDM845 IPA v3.5.1 endpoints),
-     `boot/tail/denial/outputs.conf`, the PMI8998 haptics udev rule, and
-     build installation into the rootfs and kernel module folder.
-   - Stock firmware / sensors: the OnePlus 6 has physical `vendor_a`/`odm_a`
-     partitions (no `super`), so Phonewave's `stock-sensors` cannot stage the
-     sensor config yet. Add a physical-partition reader for
-     `/run/hexagonrpcd` and a `stock-firmware.conf` layout for vendor, odm
-     and modem, then enable `sensors=sdsp`.
-   - Audio: add the WCD9340 UCM profile and voice-call setup (mainline
-     sdm845 uses `qcom,sdm845-sndcard`, WCD9340 codec, MAX98927 speaker
-     amp).
+   - Done: `device.toml`, `boot/tail/phone.conf` (`dmail`, `sensors=sdsp`,
+     `rtc-offset`), `boot/tail/dmail/device.toml` (SDM845 IPA v3.5.1
+     endpoints), `boot/tail/denial/outputs.conf`, the PMI8998 haptics udev
+     rule, the `stock-sensors` helper/drop-in serving the firmware
+     package's sensor config and registry, and build installation into the
+     rootfs and kernel module folder.
+   - Sensors: verify `steinerctl list` shows accel/gyro/light/proximity and
+     calibrate `steinerd/top` (`+x`, `-x`, `-y` or `+y`) with
+     `steinerctl raw accel 25` on the phone; add `boot/tail/steinerd/top`.
+   - Audio: the bundled OnePlus 6 UCM covers HiFi speaker/headphones/mics
+     and Voice Call earpiece/mic; verify `alsaucm`/PipeWire profiles and
+     callaudio switching on the phone. The call path also needs the modem
+     and Q6Voice.
    - Boot image: migrate from this repo's minimal busybox initramfs to
      Phonewave's early userspace (`image/init-boot` / `image/boot-tail`) or
      teach the current initramfs to mount the erofs tail; the OnePlus 6
@@ -94,6 +98,9 @@ fingerprint, partial camera), not the distro plumbing.
      different Mesa).
    - Verify `pacman-keyring.service` creates the phone's keyring and
      `pacman -Syu` works with the Denial repos first.
+   - Check `steinerctl list`/`steinerctl raw accel 25` on the phone and add
+     the calibrated `steinerd/top` axis; check `dmailctl` modem setup with
+     the IPA data-path file.
    - Then add modem/telephony, audio UCM, suspend and camera work per the
      Phonewave device port.
 

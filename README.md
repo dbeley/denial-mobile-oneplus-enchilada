@@ -35,9 +35,12 @@ The rootfs starts from the official generic Arch Linux ARM aarch64 tarball
   pacman keyring service;
 - the OnePlus 6 Phonewave device profile in `device/oneplus-enchilada/`:
   `device.toml` hardware facts, the tail files (`phone.conf` enabling
-  `dmail` and `rtc-offset`, SDM845 IPA endpoints, Denial panel
-  `outputs.conf`) placed in `/usr/lib/modules/7.1.0-rc1-sdm845/`, and the
-  PMI8998 haptics udev rule.
+  `dmail`, `sensors=sdsp` and `rtc-offset`, SDM845 IPA endpoints, Denial
+  panel `outputs.conf`) placed in `/usr/lib/modules/7.1.0-rc1-sdm845/`,
+  the PMI8998 haptics udev rule, an sdm845 audio UCM profile (OnePlus 6
+  HiFi and Voice Call), and a device-specific sensor staging helper that
+  serves the stock sensor config/registry from the pmOS
+  `firmware-oneplus-sdm845` package's `/usr/share/qcom` data.
 
 ## Build and flash on NixOS
 
@@ -126,16 +129,15 @@ instead: give the host `172.16.42.2/24` on the USB interface and
 There is also a getty on the USB ACM serial node (host `/dev/ttyACM*`) and on
 the debug UART kernel console in both builds.
 
-Not provisioned yet: Wi-Fi, modem/telephony (dmail is enabled with an
-untested SDM845 IPA data-path config), audio UCM/voice profiles, sensors
-(`sensors=sdsp` is staged in `device/oneplus-enchilada/boot/tail/phone.conf`
-but left off until Phonewave's `stock-sensors` reads the physical
-`vendor_a`/`odm_a` partitions), GPU-specific device configuration, Phonewave
-stock-firmware bindings and boot tail / early userspace for sdm845, disk
-resize to the full userdata partition, automatic update setup, and a
-linux-perpetua kernel (see `docs/denial-next.md`). The Denial packages and
-device profile are installed, but the hardware-specific Phonewave device
-integration that would make the phone usable day-to-day is the next step.
+Not provisioned yet: Wi-Fi provisioning, telephony/VoLTE (dmail is enabled
+with an untested SDM845 IPA data-path config), audio/sensor/voice-call
+testing on the phone (sdm845 HiFi and Voice Call UCM profiles plus the
+sensor stack are installed), GPU-specific device configuration, boot tail /
+early userspace for sdm845, disk resize to the full userdata partition,
+automatic update setup, and a linux-perpetua kernel (see
+`docs/denial-next.md`). The Denial packages and device profile are
+installed, but the remaining hardware integration and validation that would
+make the phone usable day-to-day is the next step.
 
 ## How it works
 
@@ -147,7 +149,8 @@ integration that would make the phone usable day-to-day is the next step.
   `mkbootimg`, then runs `scripts/make-rootfs.sh` inside an unprivileged user
   namespace (no fakeroot, no host root needed).
 - `scripts/make-rootfs.sh` unpacks ALARM, applies `rootfs-overlay/`, adds
-  kernel modules and firmware. With Denial enabled it mounts private
+  kernel modules, firmware and the firmware package's `/usr/share/qcom`
+  sensor/DSP data. With Denial enabled it mounts private
   `/dev`, `/proc`, `/run`, `/tmp`, registers a fresh `binfmt_misc` entry for
   the static `qemu-aarch64` (x86_64 hosts), initializes a throwaway pacman
   keyring with the ALARM + Denial keys, and runs Arch's own pacman inside the
@@ -169,8 +172,10 @@ so a rebuild can pick up package updates.
 
 Same as the shared mainline sdm845 OnePlus 6 support: display (Denial's
 compositor is installed; boot verification on this device is still pending),
-touch, USB, Wi-Fi (ath10k), Bluetooth, audio (needs UCM), sensors work at
-kernel level; camera partial, fingerprint unsupported, calls/VoLTE unverified.
-The Denial install is the first stage of the software stack; booting the full
-Denial session still needs the device files and boot tail described in
+touch, USB, Wi-Fi (ath10k), Bluetooth, audio (HiFi/Voice Call UCM profiles
+installed; needs phone validation); sensors work at kernel level and the
+Phonewave sensor stack is installed (`sensors=sdsp`, hexagonrpcd staging
+helper, steinerd) but still needs on-phone validation; camera partial,
+fingerprint unsupported, calls/VoLTE unverified. Booting the full Denial
+session still needs the remaining device work and boot tail described in
 `docs/denial-next.md`.
