@@ -30,7 +30,7 @@ for var in ENCHILADA_ALARM_TARBALL ENCHILADA_KERNEL_APK ENCHILADA_FIRMWARE_APK E
 	fi
 done
 if [ "$DENIAL" = 1 ]; then
-	for var in ENCHILADA_DENIAL_KEY ENCHILADA_DENIAL_CONF ENCHILADA_DROIDLOOM_CONF ENCHILADA_PACKAGE_LIST; do
+	for var in ENCHILADA_DEVICE_DIR ENCHILADA_DENIAL_KEY ENCHILADA_DENIAL_CONF ENCHILADA_DROIDLOOM_CONF ENCHILADA_PACKAGE_LIST; do
 		if [ -z "${!var:-}" ]; then
 			echo "error: $var is not set (run through: nix run .#build-enchilada)" >&2
 			exit 1
@@ -67,6 +67,11 @@ OVERLAY="$WORK/overlay"
 cp -a "$ENCHILADA_OVERLAY" "$OVERLAY"
 chmod -R u+rwX "$OVERLAY"
 export ENCHILADA_OVERLAY="$OVERLAY"
+if [ "$DENIAL" = 1 ]; then
+	DEVICE="$WORK/device"
+	cp -a "$ENCHILADA_DEVICE_DIR" "$DEVICE"
+	chmod -R u+rwX "$DEVICE"
+fi
 
 echo "== extract kernel and firmware packages =="
 mkdir -p "$WORK/kernel" "$WORK/firmware" "$WORK/root"
@@ -78,6 +83,15 @@ DTB="$WORK/kernel/boot/dtbs/qcom/sdm845-oneplus-enchilada.dtb"
 if [ ! -f "$VMLINUZ" ] || [ ! -f "$DTB" ]; then
 	echo "error: kernel APK did not contain vmlinuz or sdm845-oneplus-enchilada.dtb" >&2
 	exit 1
+fi
+KERNEL_RELEASE=$(find "$WORK/kernel/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n')
+if [ -z "$KERNEL_RELEASE" ] || [ "$(printf '%s\n' "$KERNEL_RELEASE" | wc -l)" != 1 ]; then
+	echo "error: kernel APK did not contain exactly one modules release" >&2
+	exit 1
+fi
+if [ "$DENIAL" = 1 ]; then
+	export ENCHILADA_DEVICE="$DEVICE"
+	export ENCHILADA_KERNEL_RELEASE="$KERNEL_RELEASE"
 fi
 
 echo "== build boot.img =="

@@ -1,0 +1,28 @@
+# OnePlus 6 (A6000/A6003). Hardware facts from the mainline sdm845 OnePlus 6
+# device tree, panel-samsung-sofef00.c, the PMI8998 haptics node and the
+# PM8998 RTC node.
+codename = "enchilada"
+model = "OnePlus 6"
+chassis = "handset"
+soc = "sdm845"
+dtb = "qcom/sdm845-oneplus-enchilada.dtb"
+
+[display]
+# samsung,sofef00-ams628nw01 (fallback samsung,sofef00), 1080x2280 @ 60 Hz.
+panel = "samsung,sofef00-ams628nw01"
+resolution = [1080, 2280]
+refresh_hz = [60]
+
+[touch]
+# Synaptics RMI4 on I2C; the pmOS 7.1-rc1 DTB matches syna,rmi4-i2c.
+controller = "syna,rmi4-i2c"
+
+[haptics]
+# PMI8998 haptics (compatible qcom,pmi8998-haptics, qcom,spmi-haptics).
+actuator = "PMI8998 LRA"
+input_name = "qcom-spmi-haptics"
+
+[rtc]
+driver = "rtc-pm8xxx"
+compatible = "qcom,pm8941-rtc"
+settable = false

@@ -1,0 +1,2 @@
+# Let hapticd drive the haptics of the OnePlus 6's PMI8998 PMIC.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="qcom-spmi-haptics", ENV{HAPTICD_DEVICE}="1", ENV{HAPTICD_ID}="builtin"

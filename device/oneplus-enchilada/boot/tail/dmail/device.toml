@@ -1,0 +1,11 @@
+# SDM845 IPA v3.5.1 data path, from mainline
+# drivers/net/ipa/data/ipa_data-v3.5.1.c: AP_MODEM_TX is endpoint 2 and
+# AP_MODEM_RX is endpoint 10. dmail only speaks QMAP v5. Untested on the
+# phone; without this file dmail stays off the bus.
+[data]
+ipa_netdev = "rmnet_ipa0"
+dpm = { ep_type = "embedded", iface = 1, rx = 2, tx = 10 }
+qmap = "v5"
+dl_datagrams = 16
+dl_datagram_size = 8192
+mtu_max = 1492

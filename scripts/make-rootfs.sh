@@ -9,6 +9,12 @@ ROOT="$ENCHILADA_WORK/root"
 OUT="$ENCHILADA_OUT_DIR"
 DENIAL=${ENCHILADA_DENIAL:-1}
 DROIDLOOM=${ENCHILADA_DROIDLOOM:-0}
+if [ "$DENIAL" = 1 ]; then
+	if [ -z "${ENCHILADA_DEVICE:-}" ] || [ -z "${ENCHILADA_KERNEL_RELEASE:-}" ]; then
+		echo "error: ENCHILADA_DEVICE or ENCHILADA_KERNEL_RELEASE is not set (run through: nix run .#build-enchilada)" >&2
+		exit 1
+	fi
+fi
 
 mounts=()
 unmount_chroot() {
@@ -34,6 +40,8 @@ if [ "$DENIAL" = 1 ]; then
 	# with a DHCP server for the host); drop the stage-1 static network so
 	# the two do not fight over usb0.
 	rm -f "$ROOT/etc/systemd/network/20-usb0.network"
+	# Device-specific rootfs files (udev rules etc.).
+	cp -a --no-preserve=ownership "$ENCHILADA_DEVICE/rootfs/." "$ROOT"/
 fi
 chown -Rh 0:0 "$ROOT/etc/ssh" "$ROOT/etc/systemd" "$ROOT/etc/modules-load.d" "$ROOT/usr/local/sbin"
 chmod 755 "$ROOT/usr/local/sbin/enchilada-usb-gadget"
@@ -182,6 +190,14 @@ EOF
 	# First boot is the phone's own: setup mode (no user yet), empty
 	# machine-id, new SSH host keys and pacman keyring.
 	chroot "$ROOT" "${chroot_env[@]}" /usr/lib/phonewave-system/setup-session
+
+	# Device tail files: Phonewave's tail-unit generator, hapticd, dmail and
+	# the output-config tmpfiles read /usr/lib/modules/<release>/ (a boot
+	# image's erofs tail normally mounts there; this stage-1 initramfs keeps
+	# the modules on the rootfs).
+	tail_dir="$ROOT/usr/lib/modules/$ENCHILADA_KERNEL_RELEASE"
+	[ -d "$tail_dir" ] || mkdir -p "$tail_dir"
+	cp -a --no-preserve=ownership "$ENCHILADA_DEVICE/boot/tail/." "$tail_dir/"
 	: >"$ROOT/etc/machine-id"
 	rm -rf "$ROOT"/etc/ssh/ssh_host_* "$ROOT/etc/pacman.d/gnupg" \
 		"$ROOT"/var/lib/pacman/sync/* "$ROOT/tmp/pacman-build.conf" \

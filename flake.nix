@@ -97,6 +97,7 @@
               export ENCHILADA_FIRMWARE_APK="${firmwareApk}"
               export ENCHILADA_INITRAMFS="${initramfs}"
               export ENCHILADA_OVERLAY="${./rootfs-overlay}"
+              export ENCHILADA_DEVICE_DIR="${./device/oneplus-enchilada}"
               export ENCHILADA_DENIAL_KEY="${./denial/denial-repo-key.asc}"
               export ENCHILADA_DENIAL_CONF="${./denial/denial.conf}"
               export ENCHILADA_DROIDLOOM_CONF="${./denial/droidloom.conf}"
