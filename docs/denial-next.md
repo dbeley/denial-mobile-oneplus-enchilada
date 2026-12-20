@@ -41,7 +41,10 @@
   and starts `rmtfs`/`tqftpserv` before powering the modem. The build also
   patches linux-firmware's WCN3990 `oneplus_sdm845` board-2 entry to the
   world-roaming regulatory domain (recomputing its bdwlan XOR checksum) so
-  EU/5 GHz channels work.
+  EU/5 GHz channels work. `/etc/pacman.conf` gets `DisableSandbox` because the
+  pmOS kernel is built without Landlock, so pacman's download sandbox would
+  otherwise fail immediately, and the unused ALARM `linux-aarch64` package is
+  removed so its mkinitcpio preset cannot break `pacman` hooks.
 - Verified on the phone (2026-12-20): systemd runs with no failed units,
   `slot-success.service` marks slot A successful, Denial starts on `DSI-1`
   with Adreno 630/Turnip Vulkan and direct KMS scanout, setup completes and
@@ -132,9 +135,9 @@ fingerprint, partial camera), not the distro plumbing.
 
 2. **Kernel path**
    - Short term: keep the pmOS `linux-postmarketos-qcom-sdm845` 7.1-rc1
-     kernel (boots today). The ALARM root also has an unused ALARM kernel
-     package that pacman updates; consider excluding it from the image once
-     the boot path is final.
+     kernel (boots today). The unused ALARM `linux-aarch64` package is
+     removed from the rootfs so pacman does not update it or run its broken
+     mkinitcpio preset.
    - Long term: add `devices/enchilada` to `denialwm/linux-perpetua` with
      the `/chosen/fdt-handoff` node for the stock OnePlus 6 dtbo/FDT,
      `arch/arm64/configs/sdm845.config` fragment and an `android-v2` boot
@@ -144,10 +147,12 @@ fingerprint, partial camera), not the distro plumbing.
    - Done on the phone: systemd reaches multi-user with no failed units,
      `denial.service` runs on the Adreno 630 panel, setup completes and creates
      the first user, SSH works at `10.77.71.2`, `slot-success.service` marks
-     slot A successful, `steinerctl`/audio card/UCM/hapticd are up, and
-     `dmail` + `rmtfs`/`tqftpserv` bring up the modem and Wi-Fi.
-   - Still verify `pacman-keyring.service`/`pacman -Syu`, actual audio
-     playback/mic/Voice Call, telephony/SMS/data/VoLTE, and suspend.
+     slot A successful, `steinerctl`/audio card/UCM/hapticd are up,
+     `dmail` + `rmtfs`/`tqftpserv` bring up the modem and Wi-Fi, and
+     `pacman -Syu` works with the sandbox disabled for the Landlock-less
+     kernel and the ALARM kernel package removed.
+   - Still verify actual audio playback/mic/Voice Call,
+     telephony/SMS/data/VoLTE, and suspend.
    - Camera tuning remains.
 
 4. **Flashing**

@@ -50,9 +50,13 @@ The rootfs starts from the official generic Arch Linux ARM aarch64 tarball
   1000) is removed so Denial's setup can create the first user instead of
   looping, the pmOS kernel's modem remoteproc name is handled by a OnePlus 6
   `dmail` `modem-setup` override (starting `rmtfs`/`tqftpserv` before the
-  modem), and the `linux-firmware` WCN3990 `oneplus_sdm845` board-2 entry gets
+  modem), the `linux-firmware` WCN3990 `oneplus_sdm845` board-2 entry gets
   the world-roaming regulatory domain so EU/5 GHz channels work without
-  tripping a WLAN firmware assertion.
+  tripping a WLAN firmware assertion, and `DisableSandbox` is set in
+  `/etc/pacman.conf` because this kernel has no Landlock support. The unused
+  ALARM `linux-aarch64` package is removed so its mkinitcpio preset does not
+  fail on later `pacman` hook runs and it cannot overwrite the kernel modules
+  mount.
 
 ## Build and flash on NixOS
 
@@ -176,7 +180,8 @@ actuator; USB ECM/ACM networking and SSH at `10.77.71.2` work. Setup completes
 and creates the first user. `dmail` starts `rmtfs`/`tqftpserv` and the modem
 remoteproc, and `wlan0` comes up automatically: Wi-Fi scans, connects on
 2.4 GHz and 5 GHz (including channel 124/5620 MHz), and obtains an IPv4
-address.
+address. `pacman -Sy`/`pacman -Syu` work with pacman's sandbox disabled (the
+pmOS kernel lacks Landlock) and the unused ALARM kernel package removed.
 
 Still open: telephony/SMS/data/VoLTE validation, actual audio playback/mic and
 Voice Call validation, camera tuning, disk resize to the full userdata
@@ -220,10 +225,11 @@ testing, and a linux-perpetua kernel (see `docs/denial-next.md`).
   keyring with the ALARM + Denial keys, and runs Arch's own pacman inside the
   chroot against Denial's repositories before ALARM's to install the package
   list. It then runs `phonewave-system`'s `pacman-repos`,
-  `pacman-noextract` and `setup-session`, drops the `alarm` account, copies
-  the OnePlus 6 device rootfs files and `rootfs-post` override
-  (`/usr/lib/dmail/modem-setup`), patches the WCN3990 `oneplus_sdm845`
-  `board-2.bin` regulatory domain/checksum with
+  `pacman-noextract` and `setup-session`, drops the `alarm` account, disables
+  pacman's sandbox in `/etc/pacman.conf` (the kernel has no Landlock), removes
+  the unused ALARM `linux-aarch64` package, copies the OnePlus 6 device rootfs
+  files and `rootfs-post` override (`/usr/lib/dmail/modem-setup`), patches the
+  WCN3990 `oneplus_sdm845` `board-2.bin` regulatory domain/checksum with
   `scripts/patch-wcn3990-board.py`, removes the throwaway keyring, and writes a
   sparse ext4 image with `mke2fs -d` + `img2simg`. The Android-sparse image is
   sized automatically from the content.
