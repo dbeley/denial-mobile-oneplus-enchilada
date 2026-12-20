@@ -35,7 +35,11 @@ The rootfs starts from the official generic Arch Linux ARM aarch64 tarball
   Arch's own pacman inside the chroot. `phonewave-system` also supplies the
   phone's `/etc/pacman.d/denial.conf`, USB network (10.77.71.2/30), sshd
   key-only defaults, setup-mode `denial.service` drop-in, and first-boot
-  pacman keyring service;
+  pacman keyring service. The package list also preinstalls a phone-ready app
+  set: Nautilus, Papers, GNOME Clocks/Calculator/Weather/Notes/Podcasts,
+  GNOME System Monitor, Resources, Loupe, Clapper, Amberol, Fragments,
+  Firefox, Chromium, Key Rack, LibreOffice Fresh, Denial Gaming, Denial Steam
+  and the Denial Plugin Manager;
 - the OnePlus 6 Phonewave device profile in `device/oneplus-enchilada/`:
   `device.toml` hardware facts, the tail files (`phone.conf` enabling
   `dmail`, `sensors=sdsp` and `rtc-offset`, SDM845 IPA endpoints, Denial
@@ -71,7 +75,7 @@ Useful environment variables:
 |---|---|---|
 | `ENCHILADA_OUT` | `./out/oneplus-enchilada` | output directory |
 | `ENCHILADA_DENIAL` | `1` | install Denial/Phonewave packages from the signed repos; `0` builds the bare ALARM base |
-| `ENCHILADA_DROIDLOOM` | `0` | also add Droidloom's repository and install `droidloom-runtime`/`droidloom-image` (unsigned HTTPS repo, large); requires `ENCHILADA_DENIAL=1` |
+| `ENCHILADA_DROIDLOOM` | `1` | add Droidloom's unsigned HTTPS repository and preinstall `droidloom-runtime`, `droidloom-image` and `droidloom-gapps`; set `0` to omit Droidloom; requires `ENCHILADA_DENIAL=1` |
 | `ENCHILADA_ROOTFS_SIZE` | `110G` | ext4 filesystem size; default fills the OnePlus 6 userdata partition, override (e.g. `8G`) for smaller test images |
 | `ENCHILADA_PACMAN_CACHE` | work dir | cache downloaded Arch/Denial packages between builds |
 | `ENCHILADA_WIFI_REGDOMAIN` | `world` | regulatory domain for the WCN3990 `oneplus_sdm845` board-2 entry: `world` (world-roaming SKU, default), an ISO alpha2 code, or `0xHEX` |

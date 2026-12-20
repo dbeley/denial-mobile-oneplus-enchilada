@@ -9,7 +9,7 @@ ROOT="$ENCHILADA_WORK/root"
 OUT="$ENCHILADA_OUT_DIR"
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DENIAL=${ENCHILADA_DENIAL:-1}
-DROIDLOOM=${ENCHILADA_DROIDLOOM:-0}
+DROIDLOOM=${ENCHILADA_DROIDLOOM:-1}
 if [ "$DENIAL" = 1 ] && [ -z "${ENCHILADA_DEVICE:-}" ]; then
 	echo "error: ENCHILADA_DEVICE is not set (run through: nix run .#build-enchilada)" >&2
 	exit 1
@@ -162,7 +162,7 @@ EOF
 
 	mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' "$ENCHILADA_PACKAGE_LIST")
 	if [ "$DROIDLOOM" = 1 ]; then
-		packages+=(droidloom-runtime droidloom-image)
+		packages+=(droidloom-runtime droidloom-image droidloom-gapps)
 	fi
 	cache=${ENCHILADA_PACMAN_CACHE:-$ENCHILADA_WORK/pacman-cache}
 	mkdir -p "$cache" "$ROOT/etc/pacman.d/hooks" "$ROOT/var/cache/pacman/pkg"

@@ -7,8 +7,9 @@
   repo (`ENCHILADA_DENIAL=1`, the default). The rootfs now installs from
   Denial's signed repositories before Arch Linux ARM's, uses the pinned
   Denial repository key, runs `phonewave-system`'s repository/NoExtract
-  setup and first-boot `setup-session`, and can optionally add Droidloom
-  (`ENCHILADA_DROIDLOOM=1`).
+  setup and first-boot `setup-session`, and installs Droidloom
+  (`droidloom-runtime`, `droidloom-image`, `droidloom-gapps` from the unsigned
+  Droidloom repository) by default; set `ENCHILADA_DROIDLOOM=0` to omit it.
 - Stage 3 (Phonewave device profile): `device/oneplus-enchilada/`
   carries `device.toml` (verified against the pmOS 7.1-rc1 DTB/panel and
   pm8xxx/pm8998 nodes), `boot/tail/phone.conf` (enables `dmail`,
@@ -77,7 +78,7 @@ So on top of this base the work is roughly:
 |---|---|
 | Boot ALARM over USB on enchilada (this repo) | done, verified on phone (2026-12-20) |
 | Add Denial repos + `denial`, apps, `phonewave-system` to the rootfs (this repo) | done (`denial/`, `scripts/make-rootfs.sh`) |
-| Add Droidloom Android runtime (unsigned repo, opt-in) | done behind `ENCHILADA_DROIDLOOM=1`; needs boot testing |
+| Add Droidloom Android runtime (unsigned repo, with GApps) | included by default via `ENCHILADA_DROIDLOOM=1`; needs boot testing |
 | Port Phonewave `devices/oneplus-enchilada/`: `device.toml` hardware facts, UCM/voice profile, udev/haptics/rtc units, and a boot image (kernel + modules erofs tail) | done, verified on phone (2026-12-20) |
 | Suspend, telephony/data/voice validation, camera tuning, Droidloom setup | weeks |
 | Optional: replace the pmOS kernel with a Linux Perpetua build (`devices/enchilada/{device,kernel.config}` + `/chosen/fdt-handoff` in the DTS, `devices/handoff/test` + `devices/check`) | ~1–3 weeks |

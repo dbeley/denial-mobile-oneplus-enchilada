@@ -8,7 +8,7 @@ REPO=$(git rev-parse --show-toplevel)
 OUT=${ENCHILADA_OUT:-$REPO/out/oneplus-enchilada}
 SIZE=${ENCHILADA_ROOTFS_SIZE:-}
 DENIAL=${ENCHILADA_DENIAL:-1}
-DROIDLOOM=${ENCHILADA_DROIDLOOM:-0}
+DROIDLOOM=${ENCHILADA_DROIDLOOM:-1}
 
 case "$DENIAL" in
 0 | 1) ;;
