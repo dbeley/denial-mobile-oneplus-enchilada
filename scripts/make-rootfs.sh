@@ -232,6 +232,11 @@ EOF
 		chmod 755 "$ROOT/usr/lib/dmail/modem-setup" 2>/dev/null || true
 	fi
 
+	# Denial watches ~/.local/share/applications from session start; create it
+	# in the user skeleton so new accounts watch Droidloom's desktop exports
+	# directly instead of missing the directory when it first appears.
+	install -d -m 0755 "$ROOT/etc/skel/.local/share/applications"
+
 	# Bundle the pinned F-Droid APK for the droidloom.service startup hook to
 	# install once Android is ready (rootfs-post/usr/local/bin/droidloom-preinstall).
 	if [ "$DROIDLOOM" = 1 ]; then

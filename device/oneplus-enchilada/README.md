@@ -56,6 +56,10 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
     Droidloom starts; it installs any bundled APK still missing from the
     phone user's Android cell. The build bundles F-Droid as
     `/usr/share/oneplus-enchilada/apks/org.fdroid.fdroid.apk`.
+  - The build precreates `/etc/skel/.local/share/applications` so Denial's
+    launcher watches the user's application directory from session start;
+    Droidloom's exported Android app entries then appear in the drawer
+    without waiting for a periodic rescan.
 
 Sensor axis orientation is calibrated: upright portrait reads +9.8 on the
 sensor Y axis, and `boot/tail/steinerd/top` contains `+y`.
