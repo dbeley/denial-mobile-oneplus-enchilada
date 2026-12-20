@@ -1,0 +1,4 @@
+# Secondary rear camera (Sony IMX376K), exposed as an auxiliary camera.
+# Same pmOS DTB rotation quirk as the main camera: 90 gives 270 clockwise.
+role = "auxiliary"
+rotation = 90

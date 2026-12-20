@@ -1,0 +1,4 @@
+# Front camera (Sony IMX371). The pmOS DTB reports the counter-clockwise
+# correction (90) where the V4L2 property is the clockwise mounting rotation,
+# so braun turns the preview 180 degrees too far. 270 gives 90 clockwise.
+rotation = 270

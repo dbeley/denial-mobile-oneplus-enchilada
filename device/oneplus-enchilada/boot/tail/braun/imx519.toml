@@ -1,0 +1,5 @@
+# Main rear camera (Sony IMX519). The pmOS DTB reports the counter-clockwise
+# correction (270) where the V4L2 property is the clockwise mounting rotation,
+# so braun turns the preview 180 degrees too far. 90 gives 270 clockwise.
+role = "main"
+rotation = 90

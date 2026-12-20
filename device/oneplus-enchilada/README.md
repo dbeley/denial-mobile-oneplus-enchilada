@@ -13,6 +13,11 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
     mainline `ipa_data-v3.5.1.c` (`rx = 2`, `tx = 10`); untested on phone.
   - `denial/outputs.conf` names the internal 1080×2280 @ 60 Hz panel for
     Denial.
+  - `braun/imx519.toml`, `braun/imx376.toml` and `braun/imx371.toml` set the
+    rear roles and override the camera rotation reported by the pmOS DTB
+    (which stores the counter-clockwise correction where V4L2 expects the
+    clockwise mounting rotation), so previews render upright instead of 180°
+    upside down.
   - `steinerd/top` sets the sensor-core axis pointing at the screen's top
     edge to `+y`, confirmed with `steinerctl raw accel 25` while holding the
     phone upright in portrait.
