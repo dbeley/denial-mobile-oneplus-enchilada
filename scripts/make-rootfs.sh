@@ -191,6 +191,17 @@ EOF
 		ln -s "$resolv_link" "$ROOT/etc/resolv.conf"
 	fi
 
+	# The ALARM kernel package is unused (the boot image carries the pmOS
+	# kernel and modules tail), and its mkinitcpio preset errors on later
+	# pacman hook runs once the ALARM modules are gone. Remove the package so
+	# it is not updated or left in /boot.
+	chroot "$ROOT" "${chroot_env[@]}" /usr/bin/pacman \
+		--config /tmp/pacman-build.conf \
+		--gpgdir /etc/pacman.d/gnupg \
+		--cachedir /var/cache/pacman/pkg \
+		--logfile /tmp/pacman.log \
+		-R --noconfirm linux-aarch64
+
 	# phonewave-system ships the phone's /etc/pacman.d/denial.conf and the
 	# scripts that put it before Arch's repositories and apply NoExtract.
 	chroot "$ROOT" "${chroot_env[@]}" /usr/lib/phonewave-system/pacman-repos
@@ -205,6 +216,14 @@ EOF
 	# First boot is the phone's own: setup mode (no user yet), empty
 	# machine-id, new SSH host keys and pacman keyring.
 	chroot "$ROOT" "${chroot_env[@]}" /usr/lib/phonewave-system/setup-session
+
+	# The pmOS sdm845 kernel is built without CONFIG_SECURITY_LANDLOCK, so
+	# pacman's download sandbox cannot start (and switching to DownloadUser
+	# fails before downloading). Disable the sandbox in the installed system;
+	# the build chroot above uses its own pacman config.
+	if ! grep -qx 'DisableSandbox' "$ROOT/etc/pacman.conf"; then
+		sed -i '/^\[options\]/a DisableSandbox' "$ROOT/etc/pacman.conf"
+	fi
 
 	# Device overrides of files owned by packages (the OnePlus 6 modem
 	# bring-up script matches the pmOS kernel's remoteproc name).
