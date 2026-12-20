@@ -39,8 +39,8 @@ PRODUCT=$(fastboot getvar product 2>&1 | awk -F': ' '/^product:/ {print $2}' | t
 if [ -n "$PRODUCT" ]; then
 	echo "fastboot product: $PRODUCT"
 	case "$PRODUCT" in
-		enchilada|oneplus-enchilada) ;;
-		*) echo "warning: expected product 'enchilada', got '$PRODUCT'" >&2 ;;
+		enchilada|oneplus-enchilada|sdm845) ;;
+		*) echo "warning: expected product 'enchilada' or 'sdm845', got '$PRODUCT'" >&2 ;;
 	esac
 fi
 SLOT=$(fastboot getvar current-slot 2>&1 | awk -F': ' '/^current-slot:/ {print $2}' | tr -d '\r' | tail -1 || true)
