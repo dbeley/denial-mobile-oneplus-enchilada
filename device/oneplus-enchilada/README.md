@@ -5,7 +5,7 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
 
 - `device.toml` — hardware facts (sdm845, Samsung SOFEF00 AMOLED
   1080×2280 @ 60 Hz, Synaptics RMI4 touch, PMI8998 haptics, PM8998 RTC).
-- `boot/tail/` — packed after the kernel/DTB in the boot image's EROFS tail,
+- `boot/tail/` — packed after the boot payload in the boot image's EROFS tail,
   mounted read-only at `/usr/lib/modules/7.1.0-rc1-sdm845/` by the
   initramfs (where Phonewave's services look for a boot-image tail):
   - `phone.conf` turns on `dmail`, `sensors=sdsp` and `rtc-offset`.
@@ -13,6 +13,13 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
     mainline `ipa_data-v3.5.1.c` (`rx = 2`, `tx = 10`); untested on phone.
   - `denial/outputs.conf` names the internal 1080×2280 @ 60 Hz panel for
     Denial.
+  - `steinerd/top` sets the sensor-core axis pointing at the screen's top
+    edge to `+y`, confirmed with `steinerctl raw accel 25` while holding the
+    phone upright in portrait.
+  - The image also ships the Adreno a630 GPU firmware (`a630_gmu.bin`,
+    `a630_sqe.fw` from pmOS, plus the device-signed `a630_zap.mbn` from
+    `firmware-oneplus-sdm845`) and regenerates the kernel module
+    dependency/alias metadata with `depmod`.
 - `rootfs/` — device rootfs files copied into the image:
   - the PMI8998 haptics udev tag for `hapticd`;
   - a drop-in for `hexagonrpcd-stock-sensors@.service` and the
@@ -33,16 +40,26 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
   - a systemd preset disabling `alsa-restore.service`/`alsa-state.service`
     so a stale mixer state does not override the UCM boot sequence and leave
     the speaker silent.
+- `rootfs-post/` — files copied after the Denial packages are installed, to
+  override package content:
+  - `/usr/lib/dmail/modem-setup` matches the pmOS kernel's MSS remoteproc
+    (`4080000.remoteproc`, not named `modem`) and starts `rmtfs` and
+    `tqftpserv` before powering the modem, so the WLFW QRTR service and
+    `wlan0` come up.
 
-Sensor axis orientation (`steinerd/top`) is not calibrated yet: it defaults
-to `+y`. On the phone, stand it upright and check `steinerctl raw accel 25`,
-then add `boot/tail/steinerd/top` (`+x`, `-y`, `-x` or `+y`).
+Sensor axis orientation is calibrated: upright portrait reads +9.8 on the
+sensor Y axis, and `boot/tail/steinerd/top` contains `+y`.
 
 The initramfs provides the rescue early userspace needed by this device
 configuration (Phonewave-derived fastboot, dropbear SSH, ACM serial shell and
 framebuffer instructions; writes only `userdata` + active-slot `boot`).
 
-Still missing for a full Phonewave device: camera tuning and on-phone
-validation of the audio/sensor/modem routes; optionally migrating to
+Verified on the phone: display/GPU through Denial setup mode, setup completing
+into the first user, FastRPC ADSP/CDSP/SLPI and `steinerctl` sensor list, the
+`sdm845` audio card with HiFi and Voice Call UCM verbs, hapticd, USB ECM/ACM
+and SSH, slot-success marking, and Wi-Fi on 2.4 GHz and 5 GHz (channel 124)
+with the modem remoteproc and WLFW service up. Still missing for a full
+Phonewave device: actual audio playback/mic/Voice Call validation,
+telephony/SMS/data/VoLTE, and camera tuning; optionally migrate to
 Phonewave's upstream `image/init-boot` / `image/boot-tail` layout for upstream
 parity.
