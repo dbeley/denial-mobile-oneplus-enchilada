@@ -72,7 +72,7 @@ Useful environment variables:
 | `ENCHILADA_OUT` | `./out/oneplus-enchilada` | output directory |
 | `ENCHILADA_DENIAL` | `1` | install Denial/Phonewave packages from the signed repos; `0` builds the bare ALARM base |
 | `ENCHILADA_DROIDLOOM` | `0` | also add Droidloom's repository and install `droidloom-runtime`/`droidloom-image` (unsigned HTTPS repo, large); requires `ENCHILADA_DENIAL=1` |
-| `ENCHILADA_ROOTFS_SIZE` | auto | ext4 filesystem size; auto is content + 25% + 512 MiB (min 2 GiB), override e.g. `8G` |
+| `ENCHILADA_ROOTFS_SIZE` | `110G` | ext4 filesystem size; default fills the OnePlus 6 userdata partition, override (e.g. `8G`) for smaller test images |
 | `ENCHILADA_PACMAN_CACHE` | work dir | cache downloaded Arch/Denial packages between builds |
 | `ENCHILADA_WIFI_REGDOMAIN` | `world` | regulatory domain for the WCN3990 `oneplus_sdm845` board-2 entry: `world` (world-roaming SKU, default), an ISO alpha2 code, or `0xHEX` |
 | `TMPDIR` | `/tmp` | build work directory (needs room for the installed root, package cache and raw ext4 image) |
@@ -233,8 +233,9 @@ testing, and a linux-perpetua kernel (see `docs/denial-next.md`).
   files and `rootfs-post` override (`/usr/lib/dmail/modem-setup`), patches the
   WCN3990 `oneplus_sdm845` `board-2.bin` regulatory domain/checksum with
   `scripts/patch-wcn3990-board.py`, removes the throwaway keyring, and writes a
-  sparse ext4 image with `mke2fs -d` + `img2simg`. The Android-sparse image is
-  sized automatically from the content.
+  sparse ext4 image with `mke2fs -d` + `img2simg`. The filesystem defaults to
+  110 GiB (the full OnePlus 6 userdata partition), so an installed image is
+  already resized; override `ENCHILADA_ROOTFS_SIZE` for smaller test builds.
 - `scripts/flash-enchilada.sh` verifies hashes and flashes only the active
   slot's boot + userdata.
 

@@ -266,13 +266,13 @@ fi
 
 # Root password: the ALARM default (root / root) is left untouched.
 
+# The OnePlus 6 userdata partition is 110 GiB. Build the filesystem at that
+# size by default so flashing gives a fully usable root without a separate
+# resize step; override ENCHILADA_ROOTFS_SIZE (e.g. 8G) for smaller tests.
 if [ -n "${ENCHILADA_ROOTFS_SIZE:-}" ]; then
 	SIZE="$ENCHILADA_ROOTFS_SIZE"
 else
-	content_mb=$(du -sm "$ROOT" | cut -f1)
-	size_mb=$((content_mb + content_mb / 4 + 512))
-	[ "$size_mb" -ge 2048 ] || size_mb=2048
-	SIZE="${size_mb}M"
+	SIZE="110G"
 fi
 
 echo "== ext4 image ($SIZE) =="
