@@ -55,8 +55,9 @@
   brings up `rmtfs`/`tqftpserv` and the modem, and Wi-Fi scans and connects on
   2.4 GHz and 5 GHz (channel 124/5620 MHz) with DHCP.
 - Still open: telephony/SMS/data/VoLTE validation, actual audio playback/mic
-  and Voice Call testing, camera tuning, Droidloom boot testing,
-  suspend/Bluetooth audio/updates/disk resize and optionally linux-perpetua.
+  and Voice Call testing, camera tuning, automatic updates, suspend/Bluetooth
+  audio, UI validation of a Droidloom Android app and optionally
+  linux-perpetua. Droidloom service is running and reports Android ready.
 
 ## Short answer to "how hard is it?"
 
@@ -78,9 +79,9 @@ So on top of this base the work is roughly:
 |---|---|
 | Boot ALARM over USB on enchilada (this repo) | done, verified on phone (2026-12-20) |
 | Add Denial repos + `denial`, apps, `phonewave-system` to the rootfs (this repo) | done (`denial/`, `scripts/make-rootfs.sh`) |
-| Add Droidloom Android runtime (unsigned repo, with GApps) | included by default via `ENCHILADA_DROIDLOOM=1`; needs boot testing |
+| Add Droidloom Android runtime (unsigned repo, with GApps) | included by default via `ENCHILADA_DROIDLOOM=1`; service running, Android app UI still to validate |
 | Port Phonewave `devices/oneplus-enchilada/`: `device.toml` hardware facts, UCM/voice profile, udev/haptics/rtc units, and a boot image (kernel + modules erofs tail) | done, verified on phone (2026-12-20) |
-| Suspend, telephony/data/voice validation, camera tuning, Droidloom setup | weeks |
+| Suspend, telephony/data/voice validation, camera tuning | weeks |
 | Optional: replace the pmOS kernel with a Linux Perpetua build (`devices/enchilada/{device,kernel.config}` + `/chosen/fdt-handoff` in the DTS, `devices/handoff/test` + `devices/check`) | ~1–3 weeks |
 
 The hard blockers are the same as on every sdm845 mainline phone (no

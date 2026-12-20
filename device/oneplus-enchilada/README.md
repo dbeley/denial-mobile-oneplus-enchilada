@@ -46,6 +46,11 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
     (`4080000.remoteproc`, not named `modem`) and starts `rmtfs` and
     `tqftpserv` before powering the modem, so the WLFW QRTR service and
     `wlan0` come up.
+  - `/etc/firefox/policies/policies.json` sets compact, dark, touch-friendly
+    Firefox defaults; `/etc/chromium-flags.conf` launches Chromium on native
+    Wayland with touch input enabled, and the Denial drop-in
+    `/etc/systemd/system/denial.service.d/15-wayland-browsers.conf` sets
+    `MOZ_ENABLE_WAYLAND=1` for Firefox.
 
 Sensor axis orientation is calibrated: upright portrait reads +9.8 on the
 sensor Y axis, and `boot/tail/steinerd/top` contains `+y`.
@@ -58,8 +63,9 @@ Verified on the phone: display/GPU through Denial setup mode, setup completing
 into the first user, FastRPC ADSP/CDSP/SLPI and `steinerctl` sensor list, the
 `sdm845` audio card with HiFi and Voice Call UCM verbs, hapticd, USB ECM/ACM
 and SSH, slot-success marking, and Wi-Fi on 2.4 GHz and 5 GHz (channel 124)
-with the modem remoteproc and WLFW service up. Still missing for a full
-Phonewave device: actual audio playback/mic/Voice Call validation,
-telephony/SMS/data/VoLTE, and camera tuning; optionally migrate to
-Phonewave's upstream `image/init-boot` / `image/boot-tail` layout for upstream
-parity.
+with the modem remoteproc and WLFW service up. The phone-ready app set and
+Droidloom (including GApps) are installed and `droidloomd` reports Android
+ready. Still missing for a full Phonewave device: actual audio playback/mic/
+Voice Call validation, telephony/SMS/data/VoLTE, Droidloom app UI validation,
+and camera tuning; optionally migrate to Phonewave's upstream
+`image/init-boot` / `image/boot-tail` layout for upstream parity.

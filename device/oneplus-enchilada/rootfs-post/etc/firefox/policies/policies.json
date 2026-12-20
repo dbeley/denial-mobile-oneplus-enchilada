@@ -1,0 +1,18 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DisplayBookmarksToolbar": "never",
+    "Preferences": {
+      "browser.compactmode.show": { "Value": true, "Status": "default" },
+      "browser.uidensity": { "Value": 1, "Status": "default" },
+      "browser.tabs.tabMinWidth": { "Value": 76, "Status": "default" },
+      "browser.tabs.inTitlebar": { "Value": 0, "Status": "default" },
+      "ui.systemUsesDarkTheme": { "Value": 1, "Status": "default" },
+      "browser.theme.content-theme": { "Value": 0, "Status": "default" },
+      "browser.theme.toolbar-theme": { "Value": 0, "Status": "default" },
+      "widget.gtk.overlay-scrollbars.enabled": { "Value": true, "Status": "default" }
+    }
+  }
+}

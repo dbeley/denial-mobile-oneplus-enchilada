@@ -39,7 +39,8 @@ The rootfs starts from the official generic Arch Linux ARM aarch64 tarball
   set: Nautilus, Papers, GNOME Clocks/Calculator/Weather/Notes/Podcasts,
   GNOME System Monitor, Resources, Loupe, Clapper, Amberol, Fragments,
   Firefox, Chromium, Key Rack, LibreOffice Fresh, Denial Gaming, Denial Steam
-  and the Denial Plugin Manager;
+  and the Denial Plugin Manager. Firefox gets compact/dark policies and a
+  Wayland-enabling Denial drop-in; Chromium gets native-Wayland/touch flags;
 - the OnePlus 6 Phonewave device profile in `device/oneplus-enchilada/`:
   `device.toml` hardware facts, the tail files (`phone.conf` enabling
   `dmail`, `sensors=sdsp` and `rtc-offset`, SDM845 IPA endpoints, Denial
@@ -187,12 +188,15 @@ remoteproc, and `wlan0` comes up automatically: Wi-Fi scans, connects on
 address. `pacman -Sy`/`pacman -Syu` work with pacman's sandbox disabled (the
 pmOS kernel lacks Landlock) and the unused ALARM kernel package removed;
 Denial's Packages store uses the same pacman configuration through its
-`denial-packages` service and installs/removes packages.
+`denial-packages` service and installs/removes packages. The root filesystem
+is built at 110 GiB to fill `userdata` directly. Droidloom runtime/image/GApps
+and the phone app set are installed; `droidloomd` runs and reports Android
+ready.
 
 Still open: telephony/SMS/data/VoLTE validation, actual audio playback/mic and
-Voice Call validation, camera tuning, disk resize to the full userdata
-partition, automatic update setup, suspend/Bluetooth audio, Droidloom boot
-testing, and a linux-perpetua kernel (see `docs/denial-next.md`).
+Voice Call validation, camera tuning, automatic update setup,
+suspend/Bluetooth audio, UI validation of a Droidloom Android app, and a
+linux-perpetua kernel (see `docs/denial-next.md`).
 
 ## How it works
 
@@ -253,5 +257,5 @@ Same as the shared mainline sdm845 OnePlus 6 support: display, GPU, USB,
 Wi-Fi (2.4 GHz and 5 GHz), modem bring-up, sensors, haptics, RTC and the audio
 card/UCM probes are verified on this phone. Still unverified or open:
 telephony/SMS/data/VoLTE, audio playback/mic/Voice Call, camera, suspend,
-Bluetooth audio and Droidloom. Fingerprint is unsupported. See
-`docs/denial-next.md` for the remaining steps.
+Bluetooth audio and Droidloom Android-app UI validation. Fingerprint is
+unsupported. See `docs/denial-next.md` for the remaining steps.
