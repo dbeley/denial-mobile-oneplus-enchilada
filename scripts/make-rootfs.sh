@@ -7,6 +7,7 @@ set -euo pipefail
 
 ROOT="$ENCHILADA_WORK/root"
 OUT="$ENCHILADA_OUT_DIR"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DENIAL=${ENCHILADA_DENIAL:-1}
 DROIDLOOM=${ENCHILADA_DROIDLOOM:-0}
 if [ "$DENIAL" = 1 ] && [ -z "${ENCHILADA_DEVICE:-}" ]; then
@@ -38,6 +39,13 @@ if [ "$DENIAL" = 1 ]; then
 	# with a DHCP server for the host); drop the stage-1 static network so
 	# the two do not fight over usb0.
 	rm -f "$ROOT/etc/systemd/network/20-usb0.network"
+	# Denial setup's first-user refuses while a person account exists; the
+	# ALARM base's alarm user (UID 1000) would make setup loop back to the
+	# start. Remove it (and leave root for bring-up).
+	for f in passwd shadow group gshadow subuid subgid; do
+		[ -f "$ROOT/etc/$f" ] && sed -i '/^alarm:/d' "$ROOT/etc/$f"
+	done
+	rm -rf "$ROOT/home/alarm" "$ROOT/var/spool/mail/alarm" "$ROOT/var/mail/alarm"
 	# Device-specific rootfs files (udev rules etc.).
 	cp -a --no-preserve=ownership "$ENCHILADA_DEVICE/rootfs/." "$ROOT"/
 fi
@@ -197,6 +205,26 @@ EOF
 	# First boot is the phone's own: setup mode (no user yet), empty
 	# machine-id, new SSH host keys and pacman keyring.
 	chroot "$ROOT" "${chroot_env[@]}" /usr/lib/phonewave-system/setup-session
+
+	# Device overrides of files owned by packages (the OnePlus 6 modem
+	# bring-up script matches the pmOS kernel's remoteproc name).
+	if [ -d "$ENCHILADA_DEVICE/rootfs-post" ]; then
+		cp -a --no-preserve=ownership "$ENCHILADA_DEVICE/rootfs-post/." "$ROOT"/
+		chmod 755 "$ROOT/usr/lib/dmail/modem-setup" 2>/dev/null || true
+	fi
+
+	# linux-firmware ships the OnePlus 6 bdwlan blob with CTRY_DEFAULT
+	# (US/DFS-FCC), which makes the WCN3990 firmware assert when a 5 GHz EU
+	# channel such as 124 is used. Give the oneplus_sdm845 board-2 entry the
+	# world-roaming regdomain (or ENCHILADA_WIFI_REGDOMAIN) and recompute its
+	# checksum.
+	BOARD2="$ROOT/usr/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin"
+	if [ ! -f "$BOARD2" ]; then
+		echo "error: linux-firmware-atheros did not install $BOARD2" >&2
+		exit 1
+	fi
+	python3 "$SCRIPT_DIR/patch-wcn3990-board.py" "$BOARD2" \
+		--regdomain "${ENCHILADA_WIFI_REGDOMAIN:-world}"
 
 	# The running kernel's modules and device tail come from the boot
 	# image's erofs tail, mounted at /usr/lib/modules by the initramfs.

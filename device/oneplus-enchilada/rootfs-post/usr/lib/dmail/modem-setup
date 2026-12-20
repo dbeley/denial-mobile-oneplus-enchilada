@@ -1,0 +1,56 @@
+#!/bin/bash
+# OnePlus 6 modem bring-up for dmail, replacing the dmail package's script.
+# The pmOS 7.1 kernel names the MSS remoteproc after its platform device
+# ("4080000.remoteproc"), not "modem", so find it by either name/device.
+set -euo pipefail
+
+mss=
+for p in /sys/class/remoteproc/remoteproc*; do
+	[ -e "$p/name" ] || continue
+	name=$(<"$p/name")
+	dev=$(basename "$(readlink -f "$p/device")")
+	if [[ $name == modem || $dev == 4080000.remoteproc ]]; then
+		mss=$p
+	fi
+done
+if [[ -z $mss ]]; then
+	echo "modem-setup: no modem remoteproc" >&2
+	exit 1
+fi
+
+# A crash stops the modem: no restart behind dmail's back, no memory dump.
+if [[ $(<"$mss/state") == crashed ]]; then
+	echo stop > "$mss/state"
+fi
+echo disabled > "$mss/recovery"
+echo disabled > "$mss/coredump"
+
+# The modem keeps its EFS on rmtfs and asks tqftpserv for files. Start both
+# before powering the modem so its boot reaches the WLFW service and the
+# WLAN firmware can connect.
+if [[ -e /dev/qcom_rmtfs_mem1 ]]; then
+	systemctl start rmtfs.service tqftpserv.service
+	rmtfs_up() {
+		qrtr-lookup | awk '$1 == 14 { up = 1 } END { exit !up }'
+	}
+	for _ in {1..25}; do
+		rmtfs_up && break
+		sleep 0.2
+	done
+	if ! rmtfs_up; then
+		echo "modem-setup: rmtfs is not serving" >&2
+		exit 1
+	fi
+fi
+
+state=$(<"$mss/state")
+case $state in
+running) ;;
+offline)
+	echo start > "$mss/state"
+	;;
+*)
+	echo "modem-setup: the modem is $state" >&2
+	exit 1
+	;;
+esac
