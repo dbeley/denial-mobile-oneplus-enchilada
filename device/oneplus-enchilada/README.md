@@ -51,6 +51,11 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
     Wayland with touch input enabled, and the Denial drop-in
     `/etc/systemd/system/denial.service.d/15-wayland-browsers.conf` sets
     `MOZ_ENABLE_WAYLAND=1` for Firefox.
+  - `/usr/local/bin/droidloom-preinstall` is run by
+    `/etc/systemd/user/droidloom.service.d/30-preinstall-apks.conf` after
+    Droidloom starts; it installs any bundled APK still missing from the
+    phone user's Android cell. The build bundles F-Droid as
+    `/usr/share/oneplus-enchilada/apks/org.fdroid.fdroid.apk`.
 
 Sensor axis orientation is calibrated: upright portrait reads +9.8 on the
 sensor Y axis, and `boot/tail/steinerd/top` contains `+y`.

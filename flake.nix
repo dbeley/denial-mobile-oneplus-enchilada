@@ -45,6 +45,11 @@
             url = "https://mirror.postmarketos.org/postmarketos/master/aarch64/firmware-qcom-adreno-a630-sqe-20260110-r1.apk";
             hash = "sha256-iThc5IEjTbyVOBAeq1dENE2uPB8Q+wb/OREQY+2ZsUc=";
           };
+          fdroidApk = pkgs.fetchurl {
+            name = "org.fdroid.fdroid_2000053.apk";
+            url = "https://f-droid.org/repo/org.fdroid.fdroid_2000053.apk";
+            hash = "sha256-2sVaDRex7ffnKGtIz71wx8UvuzKgCvBixogwpDfEeVk=";
+          };
 
           # Static aarch64 binaries (busybox, dropbear, rescue helpers).
           aarch64Static = pkgs.pkgsCross.aarch64-multiplatform.pkgsStatic;
@@ -179,6 +184,7 @@
               export ENCHILADA_FIRMWARE_APK="${firmwareApk}"
               export ENCHILADA_ADRENO_A630_APK="${adrenoA630Apk}"
               export ENCHILADA_ADRENO_A630_SQE_APK="${adrenoA630SqeApk}"
+              export ENCHILADA_FDROID_APK="${fdroidApk}"
               export ENCHILADA_INITRAMFS="${initramfs}"
               export ENCHILADA_OVERLAY="${./rootfs-overlay}"
               export ENCHILADA_DEVICE_DIR="${./device/oneplus-enchilada}"

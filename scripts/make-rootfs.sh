@@ -232,6 +232,17 @@ EOF
 		chmod 755 "$ROOT/usr/lib/dmail/modem-setup" 2>/dev/null || true
 	fi
 
+	# Bundle the pinned F-Droid APK for the droidloom.service startup hook to
+	# install once Android is ready (rootfs-post/usr/local/bin/droidloom-preinstall).
+	if [ "$DROIDLOOM" = 1 ]; then
+		if [ ! -f "${ENCHILADA_FDROID_APK:-}" ]; then
+			echo "error: ENCHILADA_FDROID_APK is not set or missing" >&2
+			exit 1
+		fi
+		install -Dm644 "$ENCHILADA_FDROID_APK" \
+			"$ROOT/usr/share/oneplus-enchilada/apks/org.fdroid.fdroid.apk"
+	fi
+
 	# linux-firmware ships the OnePlus 6 bdwlan blob with CTRY_DEFAULT
 	# (US/DFS-FCC), which makes the WCN3990 firmware assert when a 5 GHz EU
 	# channel such as 124 is used. Give the oneplus_sdm845 board-2 entry the

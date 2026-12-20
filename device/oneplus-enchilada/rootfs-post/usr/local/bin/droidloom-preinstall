@@ -1,0 +1,20 @@
+#!/bin/sh
+# Install bundled standalone APKs into the phone user's Droidloom cell.
+# Runs as the Denial user from droidloom.service's ExecStartPost, after
+# Android has reached readiness.
+set -u
+
+dir=/usr/share/oneplus-enchilada/apks
+[ -d "$dir" ] || exit 0
+
+for apk in "$dir"/*.apk; do
+	[ -f "$apk" ] || continue
+	package=${apk##*/}
+	package=${package%.apk}
+	if droidloomctl applications --json 2>/dev/null |
+		grep -q "\"package\":[[:space:]]*\"$package\""; then
+		continue
+	fi
+	droidloomctl install "$apk" >&2 ||
+		echo "droidloom-preinstall: failed to install $package" >&2
+done

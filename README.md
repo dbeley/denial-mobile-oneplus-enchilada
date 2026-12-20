@@ -41,6 +41,8 @@ The rootfs starts from the official generic Arch Linux ARM aarch64 tarball
   Firefox, Chromium, Key Rack, LibreOffice Fresh, Denial Gaming, Denial Steam
   and the Denial Plugin Manager. Firefox gets compact/dark policies and a
   Wayland-enabling Denial drop-in; Chromium gets native-Wayland/touch flags;
+  Droidloom bundles F-Droid (pinned APK) and installs it automatically after
+  Android becomes ready;
 - the OnePlus 6 Phonewave device profile in `device/oneplus-enchilada/`:
   `device.toml` hardware facts, the tail files (`phone.conf` enabling
   `dmail`, `sensors=sdsp` and `rtc-offset`, SDM845 IPA endpoints, Denial
@@ -190,8 +192,9 @@ pmOS kernel lacks Landlock) and the unused ALARM kernel package removed;
 Denial's Packages store uses the same pacman configuration through its
 `denial-packages` service and installs/removes packages. The root filesystem
 is built at 110 GiB to fill `userdata` directly. Droidloom runtime/image/GApps
-and the phone app set are installed; `droidloomd` runs and reports Android
-ready.
+and the phone app set are installed; the build bundles F-Droid and
+`droidloom.service` installs it into Android on start, and `droidloomd` runs
+and reports Android ready.
 
 Still open: telephony/SMS/data/VoLTE validation, actual audio playback/mic and
 Voice Call validation, camera tuning, automatic update setup,
@@ -201,7 +204,8 @@ linux-perpetua kernel (see `docs/denial-next.md`).
 ## How it works
 
 - `flake.nix` pins the ALARM tarball, the pmOS kernel APK, the OnePlus
-  firmware APK and the Adreno a630 GPU firmware APKs by SHA-256; builds the
+  firmware APK, the Adreno a630 GPU firmware APKs and the F-Droid APK by
+  SHA-256; builds the
   initramfs with Nix (static aarch64 busybox + dropbear, the
   Phonewave-derived rescue fastboot/key-held helpers and Terminus 16x32 font
   in `initramfs/rescue/`, `erofs.ko`, `evdev.ko`, and the USB gadget function
