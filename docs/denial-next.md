@@ -150,7 +150,9 @@ fingerprint, partial camera), not the distro plumbing.
      slot A successful, `steinerctl`/audio card/UCM/hapticd are up,
      `dmail` + `rmtfs`/`tqftpserv` bring up the modem and Wi-Fi, and
      `pacman -Syu` works with the sandbox disabled for the Landlock-less
-     kernel and the ALARM kernel package removed.
+     kernel and the ALARM kernel package removed; Denial's Packages store
+     (`denial-packages`, which shares `/etc/pacman.conf`) installs and
+     removes packages.
    - Still verify actual audio playback/mic/Voice Call,
      telephony/SMS/data/VoLTE, and suspend.
    - Camera tuning remains.

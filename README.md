@@ -181,7 +181,9 @@ and creates the first user. `dmail` starts `rmtfs`/`tqftpserv` and the modem
 remoteproc, and `wlan0` comes up automatically: Wi-Fi scans, connects on
 2.4 GHz and 5 GHz (including channel 124/5620 MHz), and obtains an IPv4
 address. `pacman -Sy`/`pacman -Syu` work with pacman's sandbox disabled (the
-pmOS kernel lacks Landlock) and the unused ALARM kernel package removed.
+pmOS kernel lacks Landlock) and the unused ALARM kernel package removed;
+Denial's Packages store uses the same pacman configuration through its
+`denial-packages` service and installs/removes packages.
 
 Still open: telephony/SMS/data/VoLTE validation, actual audio playback/mic and
 Voice Call validation, camera tuning, disk resize to the full userdata
