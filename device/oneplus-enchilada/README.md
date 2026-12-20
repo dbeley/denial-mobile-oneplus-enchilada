@@ -40,6 +40,10 @@ Phonewave-compatible device files for the OnePlus 6, adapted from
   - a systemd preset disabling `alsa-restore.service`/`alsa-state.service`
     so a stale mixer state does not override the UCM boot sequence and leave
     the speaker silent.
+  - `/etc/wireplumber/wireplumber.conf.d/60-enchilada.conf` forces the
+    OnePlus 6 card to S16LE: PipeWire otherwise selects S24_LE, which this
+    sdm845 DSP plays back far quieter than S16LE (the same workaround
+    `51-phone-audio.conf` applies to the Moto G42).
 - `rootfs-post/` — files copied after the Denial packages are installed, to
   override package content:
   - `/usr/lib/dmail/modem-setup` matches the pmOS kernel's MSS remoteproc
