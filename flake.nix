@@ -35,6 +35,16 @@
             url = "https://mirror.postmarketos.org/postmarketos/master/aarch64/firmware-oneplus-sdm845-19-r0.apk";
             hash = "sha256-2GBJ6P2kpxk3KKnMEIdmC3V1zh6ebcMDWnujvo1MNlQ=";
           };
+          adrenoA630Apk = pkgs.fetchurl {
+            name = "firmware-qcom-adreno-a630-20260110-r1.apk";
+            url = "https://mirror.postmarketos.org/postmarketos/master/aarch64/firmware-qcom-adreno-a630-20260110-r1.apk";
+            hash = "sha256-QZX2KEslXrgiAIqq27ePS5lufSiaOQsip67EicB6gV0=";
+          };
+          adrenoA630SqeApk = pkgs.fetchurl {
+            name = "firmware-qcom-adreno-a630-sqe-20260110-r1.apk";
+            url = "https://mirror.postmarketos.org/postmarketos/master/aarch64/firmware-qcom-adreno-a630-sqe-20260110-r1.apk";
+            hash = "sha256-iThc5IEjTbyVOBAeq1dENE2uPB8Q+wb/OREQY+2ZsUc=";
+          };
 
           # Static aarch64 binaries (busybox, dropbear, rescue helpers).
           aarch64Static = pkgs.pkgsCross.aarch64-multiplatform.pkgsStatic;
@@ -108,6 +118,8 @@
                 --wildcards \
                 'usr/lib/modules/*/kernel/fs/erofs/erofs.ko.zst' \
                 'usr/lib/modules/*/kernel/drivers/usb/gadget/libcomposite.ko.zst' \
+                'usr/lib/modules/*/kernel/drivers/usb/gadget/function/u_serial.ko.zst' \
+                'usr/lib/modules/*/kernel/drivers/usb/gadget/function/u_ether.ko.zst' \
                 'usr/lib/modules/*/kernel/drivers/usb/gadget/function/usb_f_ecm.ko.zst' \
                 'usr/lib/modules/*/kernel/drivers/usb/gadget/function/usb_f_acm.ko.zst' \
                 'usr/lib/modules/*/kernel/drivers/usb/gadget/function/usb_f_fs.ko.zst' \
@@ -120,6 +132,10 @@
               zstd -dc "$modules/kernel/fs/erofs/erofs.ko.zst" > "$root/erofs.ko"
               zstd -dc "$modules/kernel/drivers/usb/gadget/libcomposite.ko.zst" \
                 > "$root/ko/libcomposite.ko"
+              for m in u_serial u_ether; do
+                zstd -dc "$modules/kernel/drivers/usb/gadget/function/$m.ko.zst" \
+                  > "$root/ko/$m.ko"
+              done
               for m in usb_f_ecm usb_f_acm usb_f_fs; do
                 zstd -dc "$modules/kernel/drivers/usb/gadget/function/$m.ko.zst" \
                   > "$root/ko/$m.ko"
@@ -151,6 +167,7 @@
             gnupg
             pacman
             erofs-utils
+            dtc
           ];
 
           buildEnchilada = pkgs.writeShellApplication {
@@ -160,6 +177,8 @@
               export ENCHILADA_ALARM_TARBALL="${alarmTarball}"
               export ENCHILADA_KERNEL_APK="${kernelApk}"
               export ENCHILADA_FIRMWARE_APK="${firmwareApk}"
+              export ENCHILADA_ADRENO_A630_APK="${adrenoA630Apk}"
+              export ENCHILADA_ADRENO_A630_SQE_APK="${adrenoA630SqeApk}"
               export ENCHILADA_INITRAMFS="${initramfs}"
               export ENCHILADA_OVERLAY="${./rootfs-overlay}"
               export ENCHILADA_DEVICE_DIR="${./device/oneplus-enchilada}"

@@ -116,7 +116,7 @@ rescue() {
 	reason=$1
 	mark "rescue: $reason"
 	touch /run/rescue
-	for m in libcomposite usb_f_ecm usb_f_acm usb_f_fs; do
+	for m in libcomposite u_serial u_ether usb_f_ecm usb_f_acm usb_f_fs; do
 		insmod "/ko/$m.ko" 2>/dev/null || true
 	done
 	mount -t configfs configfs /sys/kernel/config 2>/dev/null || true
